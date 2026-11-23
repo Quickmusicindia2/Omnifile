@@ -15,6 +15,7 @@ import { CodeEditorController } from './editors/codeEditor.js';
 import { CsvEditorController } from './editors/csvEditor.js';
 import { PdfEditorController, createBlankPdfBytes } from './editors/pdfEditor.js';
 import { renderPreview } from './editors/previewPane.js';
+import { renderJavaViewer } from './editors/javaViewer.js';
 
 // State
 let activeFile = {
@@ -32,6 +33,7 @@ const modeTabs = document.querySelectorAll('.mode-tab');
 const panes = {
   code: document.getElementById('view-code'),
   preview: document.getElementById('view-preview'),
+  java: document.getElementById('view-java'),
   table: document.getElementById('view-table'),
   pdf: document.getElementById('view-pdf')
 };
@@ -87,6 +89,8 @@ function switchMode(mode) {
   const category = detectFileCategory(activeFile.name);
   if (mode === 'preview') {
     renderPreview(previewFrame, codeEditor.getValue(), category);
+  } else if (mode === 'java') {
+    renderJavaViewer(document.getElementById('java-viewer-wrap'), codeEditor.getValue());
   } else if (mode === 'table') {
     csvEditor.load(codeEditor.getValue(), getExtension(activeFile.name) === 'tsv');
   } else if (mode === 'code' && category === 'csv') {
