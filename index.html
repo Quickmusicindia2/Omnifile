@@ -188,13 +188,13 @@
     </div>
 
 
-    <!-- AI Coding Agent Drawer / Modal -->
+    <!-- AI Studio & Coding Agent Drawer / Modal -->
     <div id="modal-ai-agent" class="modal hidden">
       <div class="modal-card ai-modal-card">
         <div class="ai-header">
           <div>
-            <h3>✨ OmniFile AI Coding Agent</h3>
-            <span class="ai-sub">Writes, fixes & explains code in all languages</span>
+            <h3>✨ OmniFile AI Studio</h3>
+            <span class="ai-sub">Android Studio App Builder & Multi-Language AI</span>
           </div>
           <div class="ai-header-btns">
             <button id="btn-ai-settings-toggle" class="icon-btn sm" title="API Key Settings">⚙️</button>
@@ -202,9 +202,15 @@
           </div>
         </div>
 
+        <!-- Mode Switcher inside AI Studio -->
+        <div class="ai-studio-tabs">
+          <button id="tab-ai-appbuilder" class="ai-studio-tab active" data-ai-tab="appbuilder">🤖 Android App Builder</button>
+          <button id="tab-ai-code" class="ai-studio-tab" data-ai-tab="code">⚡ Code Assistant</button>
+        </div>
+
         <!-- Optional Gemini API Key Config -->
         <div id="ai-settings-box" class="ai-settings-box hidden">
-          <label>Gemini API Key (Optional — works offline too, add key for full AI)
+          <label>Gemini API Key (Optional — works offline too, add key for custom AI)
             <input id="ai-api-key" type="password" placeholder="AIzaSy..." autocomplete="off" />
           </label>
           <div class="row-2">
@@ -220,60 +226,108 @@
           </div>
         </div>
 
-        <!-- Language & Quick Action Controls -->
-        <div class="ai-controls-row">
-          <select id="ai-lang-select" title="Target Programming Language">
-            <option value="auto">Auto (Active File)</option>
-            <option value="java">Java (.java)</option>
-            <option value="kotlin">Kotlin (.kt)</option>
-            <option value="python">Python (.py)</option>
-            <option value="javascript">JavaScript (.js)</option>
-            <option value="typescript">TypeScript (.ts)</option>
-            <option value="html">HTML5 (.html)</option>
-            <option value="css">CSS3 (.css)</option>
-            <option value="cpp">C++ (.cpp)</option>
-            <option value="c">C (.c)</option>
-            <option value="sql">SQL (.sql)</option>
-            <option value="json">JSON (.json)</option>
-            <option value="markdown">Markdown (.md)</option>
-          </select>
+        <!-- SECTION 1: Android Studio Complete App Builder -->
+        <div id="ai-panel-appbuilder" class="ai-panel">
+          <div class="row-2">
+            <label>App Name
+              <input id="ab-app-name" type="text" placeholder="e.g. Task Manager Pro" />
+            </label>
+            <label>Package Name
+              <input id="ab-pkg-name" type="text" placeholder="com.example.taskpro" />
+            </label>
+          </div>
 
-          <select id="ai-action-select" title="Task Type">
-            <option value="generate">⚡ Write New Code</option>
-            <option value="fix">🛠 Fix / Debug Code</option>
-            <option value="optimize">🚀 Optimize Code</option>
-            <option value="comment">📝 Add Comments</option>
-            <option value="explain">💡 Explain Code</option>
-          </select>
-        </div>
+          <label>Android Language
+            <select id="ab-lang-select">
+              <option value="java">Java + XML (Android Studio Standard)</option>
+              <option value="kotlin">Kotlin + XML (Modern Android)</option>
+            </select>
+          </label>
 
-        <textarea id="ai-prompt-input" rows="3" placeholder="Describe the code you want (e.g., 'Create a Java login validator class' or 'Write a Python REST API scraper')..."></textarea>
+          <label>App Features & Idea
+            <textarea id="ab-desc-input" rows="3" placeholder="Describe the complete Android app you want AI to build (screens, buttons, logic, database, etc.)..."></textarea>
+          </label>
 
-        <button id="btn-ai-run" class="pill-btn primary ai-run-btn">Generate Code with AI</button>
+          <button id="btn-ab-generate" class="pill-btn primary ai-run-btn">🚀 Build Complete Android Studio App</button>
 
-        <!-- AI Response & Generated Code Output -->
-        <div id="ai-result-box" class="ai-result-box hidden">
-          <div id="ai-explanation" class="ai-explanation"></div>
-          <div id="ai-code-container" class="ai-code-container hidden">
-            <div class="ai-code-actions">
-              <button id="btn-ai-insert" class="pill-btn sm primary">+ Insert</button>
-              <button id="btn-ai-replace" class="pill-btn sm">↻ Replace File</button>
-              <button id="btn-ai-newfile" class="pill-btn sm">📄 New File</button>
-              <button id="btn-ai-copy" class="pill-btn sm">📋 Copy</button>
-              <button id="btn-ai-toggle-emu" class="pill-btn sm">📱 Mini Screen</button>
-            </div>
+          <div id="ab-result-box" class="ai-result-box hidden">
+            <div id="ab-summary" class="ai-explanation"></div>
 
-            <!-- Mini Live Emulator / Output Screen -->
-            <div id="ai-mini-emulator" class="ai-mini-emulator">
+            <!-- Live Android Emulator Screen for Generated App -->
+            <div class="ai-mini-emulator">
               <div class="ai-emu-bar">
                 <span class="ai-emu-dot"></span>
-                <span id="ai-emu-title" class="ai-emu-title">Mini Live Screen (Emulator)</span>
-                <button id="btn-ai-emu-refresh" class="icon-btn sm" title="Reload Mini Screen">↻</button>
+                <span id="ab-emu-title" class="ai-emu-title">Android Emulator • Live App Preview</span>
               </div>
-              <iframe id="ai-emu-frame" class="ai-emu-frame" sandbox="allow-scripts" title="AI Mini Emulator"></iframe>
+              <iframe id="ab-emu-frame" class="ai-emu-frame" sandbox="allow-scripts" title="Android App Emulator"></iframe>
             </div>
 
-            <pre id="ai-code-output" class="ai-code-output"></pre>
+            <div class="ai-code-actions">
+              <button id="btn-ab-download-zip" class="pill-btn sm primary">📦 Download Project (.zip)</button>
+              <button id="btn-ab-load-workspace" class="pill-btn sm">📂 Open All Files in Editor</button>
+            </div>
+
+            <div class="ab-files-label">Generated Android Studio Project Files (tap to inspect/edit):</div>
+            <div id="ab-file-list" class="ab-file-list"></div>
+          </div>
+        </div>
+
+        <!-- SECTION 2: Multi-Language Single-File Code Assistant -->
+        <div id="ai-panel-code" class="ai-panel hidden">
+          <div class="ai-controls-row">
+            <select id="ai-lang-select" title="Target Programming Language">
+              <option value="auto">Auto (Active File)</option>
+              <option value="java">Java (.java)</option>
+              <option value="kotlin">Kotlin (.kt)</option>
+              <option value="python">Python (.py)</option>
+              <option value="javascript">JavaScript (.js)</option>
+              <option value="typescript">TypeScript (.ts)</option>
+              <option value="html">HTML5 (.html)</option>
+              <option value="css">CSS3 (.css)</option>
+              <option value="cpp">C++ (.cpp)</option>
+              <option value="c">C (.c)</option>
+              <option value="sql">SQL (.sql)</option>
+              <option value="json">JSON (.json)</option>
+              <option value="markdown">Markdown (.md)</option>
+            </select>
+
+            <select id="ai-action-select" title="Task Type">
+              <option value="generate">⚡ Write New Code</option>
+              <option value="fix">🛠 Fix / Debug Code</option>
+              <option value="optimize">🚀 Optimize Code</option>
+              <option value="comment">📝 Add Comments</option>
+              <option value="explain">💡 Explain Code</option>
+            </select>
+          </div>
+
+          <textarea id="ai-prompt-input" rows="3" placeholder="Describe the code you want (e.g., 'Create a Java login validator class' or 'Write a Python REST API scraper')..."></textarea>
+
+          <button id="btn-ai-run" class="pill-btn primary ai-run-btn">Generate Code with AI</button>
+
+          <!-- AI Response & Generated Code Output -->
+          <div id="ai-result-box" class="ai-result-box hidden">
+            <div id="ai-explanation" class="ai-explanation"></div>
+            <div id="ai-code-container" class="ai-code-container hidden">
+              <div class="ai-code-actions">
+                <button id="btn-ai-insert" class="pill-btn sm primary">+ Insert</button>
+                <button id="btn-ai-replace" class="pill-btn sm">↻ Replace File</button>
+                <button id="btn-ai-newfile" class="pill-btn sm">📄 New File</button>
+                <button id="btn-ai-copy" class="pill-btn sm">📋 Copy</button>
+                <button id="btn-ai-toggle-emu" class="pill-btn sm">📱 Mini Screen</button>
+              </div>
+
+              <!-- Mini Live Emulator / Output Screen -->
+              <div id="ai-mini-emulator" class="ai-mini-emulator">
+                <div class="ai-emu-bar">
+                  <span class="ai-emu-dot"></span>
+                  <span id="ai-emu-title" class="ai-emu-title">Mini Live Screen (Emulator)</span>
+                  <button id="btn-ai-emu-refresh" class="icon-btn sm" title="Reload Mini Screen">↻</button>
+                </div>
+                <iframe id="ai-emu-frame" class="ai-emu-frame" sandbox="allow-scripts" title="AI Mini Emulator"></iframe>
+              </div>
+
+              <pre id="ai-code-output" class="ai-code-output"></pre>
+            </div>
           </div>
         </div>
       </div>
