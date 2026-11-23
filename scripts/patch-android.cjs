@@ -8,7 +8,6 @@ if (!fs.existsSync(androidDir)) {
   process.exit(1);
 }
 
-// Pure Node.js PNG encoder for generating launcher icons directly in code
 function crc32(buf) {
   let c = 0xffffffff;
   for (let i = 0; i < buf.length; i++) {
@@ -75,15 +74,13 @@ function createOmniFileIconPng(size) {
 
   const u = size / 64;
 
-  // Document sheet behind folder (#f8fafc)
+  // Document sheet behind folder (#f8fafc) & teal corner (#14b8a6)
   fillRect(21 * u, 13 * u, 20 * u, 15 * u, 248, 250, 252, 255);
-  // Teal corner accent (#14b8a6)
   fillRect(36 * u, 13 * u, 5 * u, 5 * u, 20, 184, 166, 255);
 
-  // Folder tab & body (#2563eb)
+  // Folder tab & body (#2563eb / #3b82f6)
   fillRect(11 * u, 18 * u, 15 * u, 6 * u, 37, 99, 235, 255);
   fillRect(11 * u, 22 * u, 42 * u, 29 * u, 37, 99, 235, 255);
-  // Lighter front folder flap (#3b82f6)
   fillRect(11 * u, 27 * u, 42 * u, 24 * u, 59, 130, 246, 255);
 
   // White 'O' ring emblem
@@ -102,7 +99,6 @@ function createOmniFileIconPng(size) {
   fillCircle(41 * u, 30 * u, 2.0 * u, 56, 189, 248, 255);
   fillCircle(48 * u, 37 * u, 2.0 * u, 56, 189, 248, 255);
 
-  // Build scanlines with filter byte 0
   const raw = Buffer.alloc(size * (1 + size * 4));
   for (let y = 0; y < size; y++) {
     const rowStart = y * (1 + size * 4);
@@ -113,8 +109,8 @@ function createOmniFileIconPng(size) {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
   ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // RGBA
+  ihdr[8] = 8;
+  ihdr[9] = 6;
   ihdr[10] = 0;
   ihdr[11] = 0;
   ihdr[12] = 0;
@@ -139,7 +135,7 @@ if (fs.existsSync(varsPath)) {
   console.log('Patched variables.gradle for Android 13+ (minSdk 33, targetSdk 34).');
 }
 
-// 2. Patch AndroidManifest.xml for Storage & Media Permissions on Android 13+
+// 2. Patch AndroidManifest.xml safely without breaking existing attributes
 const manifestPath = path.join(androidDir, 'app', 'src', 'main', 'AndroidManifest.xml');
 if (fs.existsSync(manifestPath)) {
   let manifest = fs.readFileSync(manifestPath, 'utf8');
@@ -154,23 +150,15 @@ if (fs.existsSync(manifestPath)) {
   ];
 
   for (const perm of permissionsToAdd) {
-    const permName = perm.match(/android:name="([^"]+)"/)[1];
-    if (!manifest.includes(permName)) {
-      manifest = manifest.replace(
-        '<application',
-        `    ${perm}
-
-    <application`
-      );
+    const match = perm.match(/android:name="([^"]+)"/);
+    const permName = match ? match[1] : null;
+    if (permName && !manifest.includes(permName)) {
+      manifest = manifest.replace(/<application(\s|>)/, `    ${perm}\n\n    <application$1`);
     }
   }
 
   if (!manifest.includes('android:requestLegacyExternalStorage')) {
-    manifest = manifest.replace(
-      '<application',
-      '<application
-        android:requestLegacyExternalStorage="true"'
-    );
+    manifest = manifest.replace(/<application(\s|>)/, '<application android:requestLegacyExternalStorage="true"$1');
   }
 
   fs.writeFileSync(manifestPath, manifest, 'utf8');
