@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>OmniFile Studio</title>
+</head>
+<body>
+  <div id="app">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-drawer" class="icon-btn" title="Files & Storage" aria-label="Files">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/>
+          </svg>
+        </button>
+        <div class="file-meta">
+          <span id="current-filename" class="filename">welcome.html</span>
+          <span id="current-badge" class="badge">HTML</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-new-file" class="pill-btn" title="New File">+ New</button>
+        <button id="btn-open-file" class="pill-btn" title="Open from Device Storage">Open</button>
+        <button id="btn-download" class="pill-btn primary" title="Save / Download to Storage">Save</button>
+      </div>
+    </header>
+
+    <!-- Mode Switcher Bar (Code View / Preview / Table / PDF Edit) -->
+    <nav id="mode-bar" class="mode-bar">
+      <div class="mode-tabs" id="mode-tabs">
+        <button class="mode-tab active" data-mode="code">Code View</button>
+        <button class="mode-tab" data-mode="preview">Preview</button>
+        <button class="mode-tab hidden" data-mode="table">Table Grid</button>
+        <button class="mode-tab hidden" data-mode="pdf">PDF Editor</button>
+      </div>
+      <div class="mode-tools">
+        <button id="btn-find" class="icon-btn sm" title="Find & Replace">🔍</button>
+        <button id="btn-wrap" class="icon-btn sm" title="Toggle Word Wrap">↩</button>
+        <button id="btn-theme" class="icon-btn sm" title="Toggle Dark/Light Theme">◐</button>
+      </div>
+    </nav>
+
+    <!-- Find & Replace Bar (Collapsible) -->
+    <div id="find-bar" class="find-bar hidden">
+      <input id="find-input" type="text" placeholder="Find..." autocomplete="off" />
+      <input id="replace-input" type="text" placeholder="Replace..." autocomplete="off" />
+      <button id="btn-find-next" class="pill-btn sm">Next</button>
+      <button id="btn-replace-one" class="pill-btn sm">Replace</button>
+      <button id="btn-replace-all" class="pill-btn sm">All</button>
+      <button id="btn-find-close" class="icon-btn sm">✕</button>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- CodeMirror Container -->
+      <section id="view-code" class="pane active"></section>
+
+      <!-- Live Preview Container (HTML/CSS/MD/SVG) -->
+      <section id="view-preview" class="pane">
+        <iframe id="preview-frame" sandbox="allow-scripts allow-same-origin" title="Live Preview"></iframe>
+      </section>
+
+      <!-- CSV Table Grid Container -->
+      <section id="view-table" class="pane">
+        <div class="csv-toolbar">
+          <button id="csv-add-row" class="pill-btn sm">+ Row</button>
+          <button id="csv-add-col" class="pill-btn sm">+ Col</button>
+          <button id="csv-del-row" class="pill-btn sm danger">- Last Row</button>
+          <input id="csv-filter" type="search" placeholder="Filter rows..." />
+        </div>
+        <div id="csv-grid-wrap" class="csv-grid-wrap"></div>
+      </section>
+
+      <!-- PDF Viewer & Editor Container -->
+      <section id="view-pdf" class="pane">
+        <div class="pdf-toolbar">
+          <button id="pdf-prev" class="pill-btn sm">◀</button>
+          <span id="pdf-page-info" class="pdf-info">1 / 1</span>
+          <button id="pdf-next" class="pill-btn sm">▶</button>
+          <button id="pdf-zoom-out" class="pill-btn sm">-</button>
+          <button id="pdf-zoom-in" class="pill-btn sm">+</button>
+          <button id="pdf-add-text" class="pill-btn sm primary">+ Add Text</button>
+          <button id="pdf-rotate" class="pill-btn sm">↻ Rotate</button>
+          <button id="pdf-del-page" class="pill-btn sm danger">🗑 Page</button>
+          <button id="pdf-new-blank" class="pill-btn sm">+ Blank Page</button>
+        </div>
+        <div id="pdf-canvas-wrap" class="pdf-canvas-wrap">
+          <canvas id="pdf-canvas"></canvas>
+        </div>
+      </section>
+    </main>
+
+    <!-- Slide-out File Drawer (Saved & Recent Files) -->
+    <aside id="file-drawer" class="drawer hidden">
+      <div class="drawer-backdrop" id="drawer-backdrop"></div>
+      <div class="drawer-panel">
+        <div class="drawer-header">
+          <h3>Saved Workspace Files</h3>
+          <button id="btn-drawer-close" class="icon-btn sm">✕</button>
+        </div>
+        <div class="drawer-sub">
+          <span>Files stay saved in local app storage & can be exported anytime.</span>
+        </div>
+        <ul id="file-list" class="file-list"></ul>
+      </div>
+    </aside>
+
+    <!-- New File Modal -->
+    <div id="modal-new-file" class="modal hidden">
+      <div class="modal-card">
+        <h3>Create New File</h3>
+        <label>File Name (with extension)
+          <input id="new-file-name" type="text" placeholder="e.g. index.html, data.csv, style.css, note.pdf" />
+        </label>
+        <label>Template / File Type
+          <select id="new-file-template">
+            <option value="html">HTML5 Page (.html)</option>
+            <option value="css">CSS Stylesheet (.css)</option>
+            <option value="js">JavaScript (.js)</option>
+            <option value="csv">CSV Spreadsheet (.csv)</option>
+            <option value="json">JSON Data (.json)</option>
+            <option value="py">Python Script (.py)</option>
+            <option value="kt">Kotlin / Android (.kt)</option>
+            <option value="md">Markdown (.md)</option>
+            <option value="pdf">Blank Editable PDF (.pdf)</option>
+            <option value="txt">Plain Text / Custom (.txt)</option>
+          </select>
+        </label>
+        <div class="modal-actions">
+          <button id="btn-new-cancel" class="pill-btn">Cancel</button>
+          <button id="btn-new-confirm" class="pill-btn primary">Create & Open</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PDF Add Text Modal -->
+    <div id="modal-pdf-text" class="modal hidden">
+      <div class="modal-card">
+        <h3>Add Text to PDF Page</h3>
+        <label>Text Content
+          <textarea id="pdf-text-input" rows="3" placeholder="Enter text to stamp on current page..."></textarea>
+        </label>
+        <div class="row-2">
+          <label>X Position (pt)
+            <input id="pdf-text-x" type="number" value="50" min="0" />
+          </label>
+          <label>Y Position (pt from bottom)
+            <input id="pdf-text-y" type="number" value="700" min="0" />
+          </label>
+        </div>
+        <div class="row-2">
+          <label>Font Size
+            <input id="pdf-text-size" type="number" value="16" min="6" max="72" />
+          </label>
+          <label>Color
+            <input id="pdf-text-color" type="color" value="#1e293b" />
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-pdf-text-cancel" class="pill-btn">Cancel</button>
+          <button id="btn-pdf-text-apply" class="pill-btn primary">Apply to Page</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hidden Native File Picker -->
+    <input id="native-file-input" type="file" class="hidden" accept="*/*" />
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
