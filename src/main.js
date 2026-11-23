@@ -16,7 +16,13 @@ import { CsvEditorController } from './editors/csvEditor.js';
 import { PdfEditorController, createBlankPdfBytes } from './editors/pdfEditor.js';
 import { renderPreview } from './editors/previewPane.js';
 import { renderJavaViewer } from './editors/javaViewer.js';
-import { askCodingAgent, getSavedAiConfig, saveAiConfig } from './editors/aiAgent.js';
+import {
+  askCodingAgent,
+  buildCompleteAndroidAppProject,
+  getSavedAiConfig,
+  saveAiConfig
+} from './editors/aiAgent.js';
+import { buildProjectZipBytes } from './utils/zipExport.js';
 
 // State
 let activeFile = {
@@ -567,6 +573,118 @@ document.getElementById('btn-ai-emu-refresh').addEventListener('click', () => {
     updateAiMiniEmulator(lastAiGeneratedCode, lastAiSuggestedExt);
     showToast('Mini screen reloaded');
   }
+});
+
+
+// AI Studio Tabs (Android App Builder vs Code Assistant)
+const aiStudioTabs = document.querySelectorAll('.ai-studio-tab');
+const panelAppBuilder = document.getElementById('ai-panel-appbuilder');
+const panelCodeAssist = document.getElementById('ai-panel-code');
+
+aiStudioTabs.forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const target = tab.dataset.aiTab;
+    aiStudioTabs.forEach((t) => t.classList.toggle('active', t === tab));
+    panelAppBuilder.classList.toggle('hidden', target !== 'appbuilder');
+    panelCodeAssist.classList.toggle('hidden', target !== 'code');
+  });
+});
+
+// Android Studio Complete App Builder Controller
+const abAppName = document.getElementById('ab-app-name');
+const abPkgName = document.getElementById('ab-pkg-name');
+const abLangSelect = document.getElementById('ab-lang-select');
+const abDescInput = document.getElementById('ab-desc-input');
+const btnAbGenerate = document.getElementById('btn-ab-generate');
+const abResultBox = document.getElementById('ab-result-box');
+const abSummary = document.getElementById('ab-summary');
+const abEmuTitle = document.getElementById('ab-emu-title');
+const abEmuFrame = document.getElementById('ab-emu-frame');
+const abFileList = document.getElementById('ab-file-list');
+
+let lastBuiltAndroidProject = null;
+
+btnAbGenerate.addEventListener('click', async () => {
+  const appName = abAppName.value.trim() || 'My Android App';
+  const pkgName = abPkgName.value.trim() || 'com.omnifile.myapp';
+  const appLanguage = abLangSelect.value;
+  const description = abDescInput.value.trim() || 'Complete Android Studio mobile app';
+
+  btnAbGenerate.disabled = true;
+  btnAbGenerate.textContent = '⏳ Building Android Studio Project...';
+
+  try {
+    const project = await buildCompleteAndroidAppProject({
+      appName,
+      packageName: pkgName,
+      appLanguage,
+      description
+    });
+    lastBuiltAndroidProject = project;
+
+    abResultBox.classList.remove('hidden');
+    abSummary.textContent = project.summary;
+    abEmuTitle.textContent = `Android Emulator • ${project.appName} (${project.language})`;
+    if (project.previewHtml) {
+      abEmuFrame.srcdoc = project.previewHtml;
+    }
+
+    abFileList.innerHTML = '';
+    project.files.forEach((fileObj) => {
+      const btn = document.createElement('button');
+      btn.className = 'ab-file-chip';
+      btn.textContent = fileObj.path;
+      btn.title = 'Open in Editor';
+      btn.addEventListener('click', async () => {
+        const shortName = fileObj.path.split('/').pop() || fileObj.path;
+        await openFileRecord({
+          name: shortName,
+          content: fileObj.content,
+          isBinary: false
+        });
+        aiModal.classList.add('hidden');
+        showToast(`Opened ${fileObj.path}`);
+      });
+      abFileList.appendChild(btn);
+    });
+
+    showToast(`Built ${project.files.length}-file Android Studio project!`);
+  } catch (err) {
+    showToast(err.message || 'Failed to generate Android project');
+  } finally {
+    btnAbGenerate.disabled = false;
+    btnAbGenerate.textContent = '🚀 Build Complete Android Studio App';
+  }
+});
+
+document.getElementById('btn-ab-download-zip').addEventListener('click', async () => {
+  if (!lastBuiltAndroidProject || !lastBuiltAndroidProject.files?.length) return;
+  const zipBytes = buildProjectZipBytes(lastBuiltAndroidProject.files);
+  const slug = lastBuiltAndroidProject.appName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'android-app';
+  const zipName = `${slug}-android-studio.zip`;
+  const res = await downloadToDevice(zipName, zipBytes, true);
+  showToast(res.message || `Exported ${zipName}`);
+});
+
+document.getElementById('btn-ab-load-workspace').addEventListener('click', async () => {
+  if (!lastBuiltAndroidProject || !lastBuiltAndroidProject.files?.length) return;
+  let mainRecord = null;
+  for (const f of lastBuiltAndroidProject.files) {
+    const shortName = f.path.split('/').pop() || f.path;
+    const rec = { name: shortName, content: f.content, isBinary: false };
+    await saveWorkspaceFile(rec);
+    if (shortName.startsWith('MainActivity.')) {
+      mainRecord = rec;
+    }
+  }
+  const target = mainRecord || {
+    name: lastBuiltAndroidProject.files[0].path.split('/').pop(),
+    content: lastBuiltAndroidProject.files[0].content,
+    isBinary: false
+  };
+  await openFileRecord(target);
+  aiModal.classList.add('hidden');
+  showToast(`Loaded ${lastBuiltAndroidProject.files.length} Android project files into workspace`);
 });
 
 // Boot app
