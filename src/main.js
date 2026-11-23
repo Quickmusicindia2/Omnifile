@@ -446,6 +446,7 @@ btnAiRun.addEventListener('click', async () => {
     if (lastAiGeneratedCode) {
       aiCodeContainer.classList.remove('hidden');
       aiCodeOutput.textContent = lastAiGeneratedCode;
+      updateAiMiniEmulator(lastAiGeneratedCode, lastAiSuggestedExt);
     } else {
       aiCodeContainer.classList.add('hidden');
     }
@@ -500,6 +501,72 @@ document.getElementById('btn-ai-copy').addEventListener('click', async () => {
   if (!lastAiGeneratedCode) return;
   const ok = await copyTextToClipboard(lastAiGeneratedCode);
   showToast(ok ? 'AI code copied to clipboard' : 'Copy failed');
+});
+
+
+const aiMiniEmulator = document.getElementById('ai-mini-emulator');
+const aiEmuTitle = document.getElementById('ai-emu-title');
+const aiEmuFrame = document.getElementById('ai-emu-frame');
+
+function escapeForHtmlPre(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function updateAiMiniEmulator(code, ext) {
+  if (!aiEmuFrame || !code) return;
+  const cleanExt = (ext || 'txt').toLowerCase();
+  if (cleanExt === 'html' || cleanExt === 'htm' || cleanExt === 'svg') {
+    aiEmuTitle.textContent = 'Mini Live Screen • HTML/UI Preview';
+    aiEmuFrame.srcdoc = code;
+  } else if (cleanExt === 'css') {
+    aiEmuTitle.textContent = 'Mini Live Screen • CSS Style Preview';
+    aiEmuFrame.srcdoc =
+      '<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+      code +
+      '</style></head><body><div class="container"><h3>CSS Live Preview</h3><p>Sample UI element styled with your CSS.</p><button class="btn-primary">Action Button</button></div></body></html>';
+  } else {
+    aiEmuTitle.textContent = 'Mini Live Screen • ' + cleanExt.toUpperCase() + ' Runner';
+    const runnerScript =
+      cleanExt === 'js' || cleanExt === 'mjs' || cleanExt === 'jsx'
+        ? '<script>try { ' +
+          code.replace(/<\/script>/gi, '<\/script>') +
+          ' } catch (e) { console.error(e); }</script>'
+        : '';
+    aiEmuFrame.srcdoc =
+      '<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+      'body{margin:0;padding:10px;background:#090d16;color:#cbd5e1;font-family:ui-monospace,monospace;font-size:11px;}' +
+      '.hdr{color:#60a5fa;font-weight:700;margin-bottom:6px;font-size:10px;text-transform:uppercase;}' +
+      'pre{margin:0;white-space:pre-wrap;word-break:break-word;}' +
+      '.log{color:#34d399;margin-top:6px;border-top:1px solid #1e293b;padding-top:6px;}' +
+      '</style></head><body>' +
+      '<div class="hdr">Simulated Output (' +
+      cleanExt +
+      ')</div>' +
+      '<pre>' +
+      escapeForHtmlPre(code) +
+      '</pre>' +
+      '<div id="emu-console" class="log"></div>' +
+      '<script>(function(){var box=document.getElementById("emu-console");var orig=console.log;console.log=function(){var msg=Array.prototype.slice.call(arguments).join(" ");var d=document.createElement("div");d.textContent="> "+msg;box.appendChild(d);if(orig)orig.apply(console,arguments);};window.onerror=function(m){var d=document.createElement("div");d.style.color="#f87171";d.textContent="Error: "+m;box.appendChild(d);};})();</script>' +
+      runnerScript +
+      '</body></html>';
+  }
+}
+
+document.getElementById('btn-ai-toggle-emu').addEventListener('click', () => {
+  aiMiniEmulator.classList.toggle('hidden');
+  if (!aiMiniEmulator.classList.contains('hidden') && lastAiGeneratedCode) {
+    updateAiMiniEmulator(lastAiGeneratedCode, lastAiSuggestedExt);
+  }
+});
+
+document.getElementById('btn-ai-emu-refresh').addEventListener('click', () => {
+  if (lastAiGeneratedCode) {
+    updateAiMiniEmulator(lastAiGeneratedCode, lastAiSuggestedExt);
+    showToast('Mini screen reloaded');
+  }
 });
 
 // Boot app
