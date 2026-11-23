@@ -1,179 +1,1292 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
-  <title>OmniFile Studio</title>
-</head>
-<body>
-  <div id="app">
-    <!-- Top Header -->
-    <header class="topbar">
-      <div class="topbar-left">
-        <button id="btn-drawer" class="icon-btn" title="Files & Storage" aria-label="Files">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/>
-          </svg>
-        </button>
-        <div class="file-meta">
-          <span id="current-filename" class="filename">welcome.html</span>
-          <span id="current-badge" class="badge">HTML</span>
-        </div>
-      </div>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><title>Quickgram</title>
+<style>
+:root{--bg:#000000;--panel:#121212;--panel2:#262626;--line:#262626;--txt:#fafafa;--muted:#a8a8a8;--blue:#0095f6;--red:#ff3040;--grad:linear-gradient(45deg,#f09433 0%,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888 100%)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;transition:transform .1s ease,opacity .15s}button:active{transform:scale(.95)}
+.app{max-width:480px;margin:auto;min-height:100dvh;padding-bottom:64px;border-left:1px solid #181818;border-right:1px solid #181818}
+header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--line)}
+.logo{font-family:'Brush Script MT','Segoe Script',cursive,sans-serif;font-size:30px;font-weight:700;letter-spacing:.5px;color:#fff}
+.h-icons{display:flex;align-items:center;gap:18px}
+.h-btn{background:none;border:0;font-size:23px;padding:4px;position:relative;display:grid;place-items:center}
+.badge{position:absolute;top:2px;right:1px;width:9px;height:9px;border-radius:50%;background:var(--red);border:1.5px solid #000}
+.screen{display:none;animation:fadeIn .15s ease}.screen.active{display:block}@keyframes fadeIn{from{opacity:.4}to{opacity:1}}
+.title-bar{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line);font-size:17px;font-weight:700}
+.muted{color:var(--muted)}.small{font-size:12px}.xs{font-size:11px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:12px;padding:14px}
+.field{display:block;width:100%;padding:12px;margin:6px 0 12px;border:1px solid #363636;border-radius:8px;background:#121212;color:#fff;outline:none;font-size:14px}.field:focus{border-color:#737373}
+.btn{background:var(--blue);border:0;border-radius:8px;padding:10px 14px;font-weight:700;width:100%;color:#fff;font-size:14px}.btn:disabled{opacity:.5}
+.btn2{background:var(--panel2);border:0;border-radius:8px;padding:8px 14px;font-weight:600;font-size:13px;color:#fff}
+.btn2.active-state{background:#363636;color:#fff}
+.btn-danger{background:#3a1216;color:#ff6b7a}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 16px}
+.bottom{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(480px,100%);height:54px;display:flex;justify-content:space-around;align-items:center;background:#000;border-top:1px solid var(--line);z-index:12;padding-bottom:env(safe-area-inset-bottom)}
+.tab{border:0;background:none;color:#8e8e8e;font-size:24px;width:48px;height:44px;display:grid;place-items:center;position:relative}
+.tab.active{color:#fff;transform:scale(1.06)}
+.hidden{display:none!important}
+/* Stories */
+.stories{display:flex;gap:14px;overflow-x:auto;padding:12px 14px;border-bottom:1px solid var(--line);scrollbar-width:none}.stories::-webkit-scrollbar{display:none}
+.story{min-width:74px;max-width:78px;text-align:center;font-size:11px;color:#e0e0e0;cursor:pointer}
+.story-ring{padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px}
+.story-ring .bubble{margin:0;border:2.5px solid #000}
+.bubble,.avatar{width:68px;height:68px;border-radius:50%;background:#262626;display:grid;place-items:center;font-weight:700;margin:0 auto 4px;overflow:hidden;flex-shrink:0;color:#fff}
+.bubble img,.avatar img{width:100%;height:100%;object-fit:cover}
+/* Posts */
+.post{padding-bottom:14px;border-bottom:1px solid #1a1a1a}
+.posthead{display:flex;align-items:center;gap:10px;padding:10px 14px}
+.avatar{width:34px;height:34px;margin:0;font-size:14px}
+.grow{flex:1;min-width:0}
+.postimg{width:100%;min-height:280px;max-height:520px;background:#0d0d0d;display:grid;place-items:center;overflow:hidden;position:relative;user-select:none}
+.postimg img{width:100%;max-height:520px;object-fit:cover;display:block}
+.heart-burst{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:96px;pointer-events:none;animation:heartPop .65s ease forwards;z-index:20;filter:drop-shadow(0 4px 16px rgba(0,0,0,0.8))}
+@keyframes heartPop{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}40%{transform:translate(-50%,-50%) scale(1.25);opacity:1}70%{transform:translate(-50%,-50%) scale(.95);opacity:1}100%{transform:translate(-50%,-50%) scale(1.1);opacity:0}}
+.textcard{padding:36px 24px;font-size:19px;font-weight:700;text-align:center;line-height:1.45;background:linear-gradient(135deg,#1d1d1d,#2c1628);width:100%;min-height:260px;display:grid;place-items:center}
+.actions{display:flex;align-items:center;gap:16px;padding:10px 14px 4px}
+.actions button{background:none;border:0;font-size:24px;padding:0}
+.caption{padding:2px 14px;line-height:1.4}
+/* Instagram Profile Header */
+.ig-prof-top{display:flex;align-items:center;gap:20px;padding:16px}
+.ig-prof-pic{width:82px;height:82px;border-radius:50%;padding:3px;background:var(--grad);flex-shrink:0}
+.ig-prof-pic-inner{width:100%;height:100%;border-radius:50%;background:#1a1a1a;border:3px solid #000;overflow:hidden;display:grid;place-items:center;font-size:28px;font-weight:800}
+.ig-prof-pic-inner img{width:100%;height:100%;object-fit:cover}
+.stats{display:flex;justify-content:space-around;flex:1;text-align:center}
+.stats b{display:block;font-size:17px;font-weight:700}
+.ig-bio-box{padding:0 16px 12px;line-height:1.4}
+.ig-prof-btns{display:flex;gap:8px;padding:0 16px 14px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.tile{aspect-ratio:1;background:#161616;display:grid;place-items:center;font-size:12px;padding:6px;text-align:center;overflow:hidden;cursor:pointer;position:relative}
+.tile img{width:100%;height:100%;object-fit:cover;margin:-6px}
+.subtabs{display:flex;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.subtab{flex:1;padding:11px;background:none;border:0;color:var(--muted);font-size:18px}
+.subtab.active{color:#fff;border-bottom:1.5px solid #fff}
+/* Modals & Story Viewer */
+.modal{position:fixed;inset:0;background:#000c;z-index:25;display:none;align-items:flex-end;justify-content:center}.modal.show{display:flex}
+.sheet{background:#1c1c1c;width:min(480px,100%);padding:18px;border-radius:18px 18px 0 0;max-height:85vh;overflow:auto;animation:slideUp .18s ease}
+@keyframes slideUp{from{transform:translateY(30px)}to{transform:none}}
+.previewbox{margin:10px 0;border-radius:10px;overflow:hidden;border:1px solid var(--line);position:relative}
+.previewbox img{width:100%;max-height:320px;object-fit:cover;display:block}
+.removeimg{position:absolute;top:8px;right:8px;background:#000b;border:0;color:#fff;border-radius:50%;width:30px;height:30px}
+.msg-wrap{display:flex;flex-direction:column;gap:8px;padding:12px;flex:1;min-height:0;overflow-y:auto}
+.msg{max-width:76%;padding:10px 14px;border-radius:18px;line-height:1.4;word-wrap:break-word;font-size:14px;user-select:none;-webkit-user-select:none}
+.msg.me{align-self:flex-end;background:#3797f0;color:#fff;border-bottom-right-radius:4px}
+.msg.them{align-self:flex-start;background:#262626;color:#fff;border-bottom-left-radius:4px}
+.msg img{max-width:100%;border-radius:12px;display:block;margin-bottom:4px}
+/* Fullscreen Instagram Story Viewer */
+.story-full{position:fixed;inset:0;background:#000!important;z-index:35;display:none;flex-direction:column;justify-content:space-between;padding:0;overflow:hidden}
+.story-full.show{display:flex}
+.story-stage{position:relative;flex:1;width:100%;height:100%;background:#000;overflow:hidden;display:grid;place-items:center}
+.story-top-overlay{position:absolute;top:0;left:0;right:0;z-index:12;padding:12px 14px 22px;background:linear-gradient(to bottom,rgba(0,0,0,0.72),transparent);pointer-events:none}
+.story-top-overlay *{pointer-events:auto}
+.story-prog-row{display:flex;gap:4px;margin-bottom:10px}
+.story-prog-seg{flex:1;height:2.5px;background:#ffffff44;border-radius:2px;overflow:hidden}
+.story-prog-fill{height:100%;background:#fff;width:0%}
+.story-media{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center;overflow:hidden;background:#000}
+.story-media img,.story-media video{width:100%;height:100%;object-fit:cover}
+.story-bottom-overlay{position:absolute;bottom:0;left:0;right:0;z-index:12;padding:24px 12px 10px;background:linear-gradient(to top,rgba(0,0,0,0.82),transparent);pointer-events:none}
+.story-bottom-overlay *{pointer-events:auto}
+.story-reply-bar{display:flex;gap:8px;align-items:center;padding:4px 2px}
+.story-reply-input{flex:1;background:rgba(0,0,0,0.35);backdrop-filter:blur(4px);border:1px solid #ffffff66;border-radius:22px;padding:10px 16px;color:#fff!important;outline:none}
+.story-owner-bar{display:flex;justify-content:space-between;align-items:center;padding:10px 8px 12px;background:#000!important;border-top:1px solid #1e1e1e;color:#fff!important;font-size:11px;z-index:14}
+.story-owner-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:#fff!important;cursor:pointer;padding:2px 0;font-size:11px;font-weight:500}
+.story-owner-btn svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.story-viewer-av{width:34px!important;height:34px!important;margin:0!important;border:1.5px solid #fff}
 
-      <div class="topbar-actions">
-        <button id="btn-new-file" class="pill-btn" title="New File">+ New</button>
-        <button id="btn-open-file" class="pill-btn" title="Open from Device Storage">Open</button>
-        <button id="btn-download" class="pill-btn primary" title="Save / Download to Storage">Save</button>
-      </div>
-    </header>
+/* Reels Fullscreen Vertical Feed */
+.reels-feed{height:calc(100dvh - 54px);overflow-y:scroll;scroll-snap-type:y mandatory;background:#000}
+.reel-card{height:calc(100dvh - 54px);scroll-snap-align:start;position:relative;display:grid;place-items:center;background:#080808;overflow:hidden;border-bottom:1px solid #181818}
+.reel-card video,.reel-card img{width:100%;height:100%;object-fit:cover}
+.reel-card video{position:relative;z-index:1;cursor:pointer}
+.reel-overlay{position:absolute;inset:0;z-index:2;background:transparent!important;backdrop-filter:none!important;box-shadow:none!important;display:flex;flex-direction:column;justify-content:space-between;padding:16px;pointer-events:none}
+.mute-toast{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.9);z-index:15;background:rgba(0,0,0,0.72);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.22);color:#fff!important;padding:12px 20px;border-radius:30px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;opacity:0;pointer-events:none;transition:opacity 0.2s ease,transform 0.2s ease;box-shadow:0 6px 24px rgba(0,0,0,0.5)}.mute-toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.reel-bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;pointer-events:auto}
+.reel-side{display:flex;flex-direction:column;gap:18px;align-items:center;pointer-events:auto}
+.reel-act{background:none;border:0;color:#fff;font-size:26px;display:flex;flex-direction:column;align-items:center;gap:2px;text-shadow:none}
+.reel-act span{font-size:11px;font-weight:700}
+.msg-meta{font-size:10px;opacity:.75;margin-top:3px;display:flex;align-items:center;gap:6px}
 
-    <!-- Mode Switcher Bar (Code View / Preview / Table / PDF Edit) -->
-    <nav id="mode-bar" class="mode-bar">
-      <div class="mode-tabs" id="mode-tabs">
-        <button class="mode-tab active" data-mode="code">Code View</button>
-        <button class="mode-tab" data-mode="preview">Preview</button>
-        <button class="mode-tab hidden" data-mode="table">Table Grid</button>
-        <button class="mode-tab hidden" data-mode="pdf">PDF Editor</button>
-      </div>
-      <div class="mode-tools">
-        <button id="btn-find" class="icon-btn sm" title="Find & Replace">🔍</button>
-        <button id="btn-wrap" class="icon-btn sm" title="Toggle Word Wrap">↩</button>
-        <button id="btn-theme" class="icon-btn sm" title="Toggle Dark/Light Theme">◐</button>
-      </div>
-    </nav>
+.mute-toast{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#000b;color:#fff;padding:10px 16px;border-radius:24px;font-size:14px;font-weight:700;pointer-events:none;opacity:0;transition:opacity .2s ease}
+.mute-toast.show{opacity:1}
 
-    <!-- Find & Replace Bar (Collapsible) -->
-    <div id="find-bar" class="find-bar hidden">
-      <input id="find-input" type="text" placeholder="Find..." autocomplete="off" />
-      <input id="replace-input" type="text" placeholder="Replace..." autocomplete="off" />
-      <button id="btn-find-next" class="pill-btn sm">Next</button>
-      <button id="btn-replace-one" class="pill-btn sm">Replace</button>
-      <button id="btn-replace-all" class="pill-btn sm">All</button>
-      <button id="btn-find-close" class="icon-btn sm">✕</button>
+.reels-top-bar{position:absolute;top:0;left:0;right:0;z-index:15;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
+.reels-tabs{display:flex;align-items:center;gap:18px;font-size:19px;font-weight:700}
+.reels-tab-btn{background:none;border:0;color:#ffffff88;font-size:19px;font-weight:700;padding:0;text-shadow:none;display:flex;align-items:center;gap:6px}
+.reels-tab-btn.active{color:#fff}
+.friends-stack{display:inline-flex;align-items:center}
+.friends-stack span{width:18px;height:18px;border-radius:50%;background:#333;border:1.5px solid #000;font-size:9px;display:grid;place-items:center;margin-left:-5px;overflow:hidden}
+.friends-stack span:first-child{margin-left:0}
+.reel-follow-btn{background:transparent;border:1.5px solid #ffffffcc;color:#fff;border-radius:8px;padding:4px 12px;font-size:12px;font-weight:700;margin-left:6px}
+.reel-follow-btn.following{border-color:#ffffff55;color:#ffffffcc}
+.reel-side{display:flex;flex-direction:column;gap:16px;align-items:center;pointer-events:auto}
+.reel-act{background:none;border:0;color:#fff;display:flex;flex-direction:column;align-items:center;gap:3px;filter:none;padding:0}
+.reel-act svg{width:27px;height:27px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.reel-act.liked svg{fill:#ff3040;stroke:#ff3040}
+.reel-act.saved svg{fill:#fff;stroke:#fff}
+.reel-act span{font-size:11px;font-weight:600;color:#fff}
+.reel-disc{width:30px;height:30px;border-radius:50%;border:2px solid #fff;overflow:hidden;background:#222;display:grid;place-items:center;font-size:12px;margin-top:2px;cursor:pointer;animation:reelDiscSpin 6s linear infinite}
+.reel-disc img{width:100%;height:100%;object-fit:cover}
+@keyframes reelDiscSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.reel-audio-link{cursor:pointer;display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,0.14);padding:2px 8px;border-radius:999px;margin-top:2px}
+.audio-track-hdr{display:flex;align-items:center;gap:14px;padding:8px 0 14px;border-bottom:1px solid var(--line)}
+.audio-track-art{width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#f09433,#dc2743,#bc1888);display:grid;place-items:center;font-size:26px;overflow:hidden;flex-shrink:0}
+.audio-track-art img{width:100%;height:100%;object-fit:cover}
+.audio-reels-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:12px;max-height:46vh;overflow-y:auto}
+.audio-reel-thumb{aspect-ratio:9/15;background:#141414;position:relative;overflow:hidden;border-radius:6px;cursor:pointer}
+.audio-reel-thumb video,.audio-reel-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.audio-reel-views{position:absolute;bottom:4px;left:5px;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 4px #000}
+
+.ig-sheet-top{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.ig-qcard{background:#262626;border:0;border-radius:14px;padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#fff}
+.ig-qcard span.ico{font-size:22px}
+.ig-mlist{background:#262626;border-radius:14px;overflow:hidden;margin-bottom:10px}
+.ig-mitem{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid #333;cursor:pointer;font-size:14px}
+.ig-mitem:last-child{border-bottom:0}
+.ig-mitem.danger{color:#ff453a}
+.qr-box{background:#fff;color:#000;padding:20px;border-radius:16px;text-align:center;margin:10px 0}
+
+body.light-theme{--bg:#ffffff;--panel:#ffffff;--panel2:#f0f2f5;--line:#dbdbdb;--txt:#000000;--muted:#65676b}
+body.light-theme header{background:#fffffff2;border-bottom-color:#dbdbdb}
+body.light-theme .logo{color:#000000}
+body.light-theme .h-btn{color:#000000}
+body.light-theme .bottom{background:#ffffff;border-top-color:#dbdbdb}
+body.light-theme .tab{color:#65676b}
+body.light-theme .tab.active{color:#000000}
+body.light-theme .card{background:#ffffff;border-color:#dbdbdb;color:#000000}
+body.light-theme .field{background:#f0f2f5;color:#000000;border-color:#ccd0d5}
+body.light-theme .btn2{background:#e4e6eb;color:#000000;font-weight:700}
+body.light-theme .btn2.active-state{background:#dadde1;color:#000000}
+body.light-theme .sheet{background:#ffffff;color:#000000}
+body.light-theme .ig-mlist{background:#ffffff;border:1px solid #dbdbdb}
+body.light-theme .ig-mitem{border-bottom-color:#dbdbdb;color:#000000}
+body.light-theme .ig-qcard{background:#f0f2f5;color:#000000}
+body.light-theme .textcard{background:linear-gradient(135deg,#e4e6eb,#dfe1e5);color:#000000}
+body.light-theme .story-full{background:#ffffff;color:#000000}
+body.light-theme .story-reply-input{border-color:#ccd0d5;color:#000000}
+body.light-theme .story-full .h-btn{color:#000000}
+body.light-theme .post{border-bottom-color:#dbdbdb}
+body.light-theme .actions button{color:#000000}
+body.light-theme .caption{color:#000000}
+body.light-theme .subtab{color:#65676b}
+body.light-theme .subtab.active{color:#000000;border-bottom-color:#000000}
+body.light-theme .ig-prof-add-badge{background:#000000;color:#ffffff;border-color:#ffffff}
+
+.ig-prof-top{display:flex;align-items:center;gap:18px;padding:14px 16px 10px}
+.ig-prof-pic-wrap{position:relative;flex-shrink:0;cursor:pointer}
+.ig-prof-add-badge{position:absolute;bottom:0;right:0;width:24px;height:24px;border-radius:50%;background:#fff;color:#000;border:2.5px solid #000;display:grid;place-items:center;font-weight:900;font-size:16px;line-height:1}
+body.light-theme .ig-prof-add-badge{background:#000;color:#fff;border-color:#fff}
+.ig-prof-right{flex:1;min-width:0}
+.ig-prof-name-top{font-weight:700;font-size:15px;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats{display:flex;justify-content:space-between;text-align:left;padding-right:8px}
+.stats b{display:block;font-size:16px;font-weight:700}
+.stats span.small{font-size:12.5px;color:var(--txt)}
+.ig-bio-box{padding:2px 16px 12px;line-height:1.4;font-size:13.5px}
+
+body.light-theme #searchBox{background:#efefef !important;color:#000000 !important}
+body.light-theme #searchBox::placeholder{color:#737373 !important}
+body.light-theme #usersList .row{color:#000000 !important}
+body.light-theme #usersList b{color:#000000 !important}
+body.light-theme #usersList .muted{color:#737373 !important}
+
+/* FORCE REELS TO BE 100% WHITE & SHADOW-FREE REGARDLESS OF THEME */
+#reels, #reels *, .reel-overlay, .reel-overlay *, .reels-top-bar, .reels-top-bar *, .reel-act, .reel-act *, .reel-follow-btn {
+  color: #ffffff !important;
+  text-shadow: none !important;
+  filter: none !important;
+  box-shadow: none !important;
+}
+.reel-act svg {
+  stroke: #ffffff !important;
+  fill: none !important;
+  filter: none !important;
+}
+.reel-act.liked svg {
+  fill: #ff3040 !important;
+  stroke: #ff3040 !important;
+}
+.reel-act.saved svg {
+  fill: #ffffff !important;
+  stroke: #ffffff !important;
+}
+.reel-follow-btn {
+  background: transparent !important;
+  border: 1.5px solid #ffffff !important;
+  color: #ffffff !important;
+  text-shadow: none !important;
+}
+.reels-feed, .reel-card {
+  background: #000000 !important;
+}
+body.light-theme .story{color:#000000!important;font-weight:600}
+
+/* Profile Story Highlights Row */
+.highlights-bar{display:flex;align-items:flex-start;gap:14px;padding:6px 14px 12px;overflow-x:auto;scrollbar-width:none}
+.highlights-bar::-webkit-scrollbar{display:none}
+.hl-item{min-width:68px;max-width:74px;text-align:center;cursor:pointer;flex-shrink:0}
+.hl-ring{width:64px;height:64px;min-width:64px;min-height:64px;max-width:64px;max-height:64px;aspect-ratio:1/1;border-radius:50%!important;padding:2px;margin:0 auto 5px;display:block;overflow:hidden;border:1.5px solid #3a3a3a;background:transparent;box-sizing:border-box}
+.hl-ring.new-btn{display:grid;place-items:center;padding:0;border:1.5px solid #444;background:transparent;color:#fff;font-size:28px;font-weight:300}
+body.light-theme .hl-ring{border-color:#c7c7c7}
+body.light-theme .hl-ring.new-btn{border-color:#b8b8b8;color:#000}
+.hl-ring img{width:100%!important;height:100%!important;aspect-ratio:1/1!important;border-radius:50%!important;object-fit:cover!important;display:block!important;max-width:none!important}
+.hl-thumb-text{width:100%;height:100%;border-radius:50%;background:#222;color:#fff;display:grid;place-items:center;font-size:10px;padding:4px;overflow:hidden}
+.hl-label{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit}
+.hl-pick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 14px;max-height:42vh;overflow-y:auto}
+.hl-pick-card{position:relative;aspect-ratio:9/15;border-radius:10px;overflow:hidden;border:2px solid transparent;cursor:pointer;background:#1a1a1a}
+.hl-pick-card.selected{border-color:#0095f6}
+.hl-pick-card img{width:100%;height:100%;object-fit:cover;display:block}
+.hl-pick-check{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,0.55);border:1.5px solid #fff;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+.hl-pick-card.selected .hl-pick-check{background:#0095f6;border-color:#0095f6}
+
+/* Instagram Story Gallery & Fullscreen Story Editor */
+.story-gallery-modal{position:fixed;inset:0;background:#0b0b0b;z-index:42;display:none;flex-direction:column;color:#fff}
+.story-gallery-modal.show{display:flex}
+.sg-top{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #222}
+.story-editor-screen{position:fixed;inset:0;background:#000;z-index:45;display:none;flex-direction:column;justify-content:space-between;color:#fff;overflow:hidden}
+.story-editor-screen.show{display:flex}
+.se-canvas-wrap{position:relative;flex:1;width:100%;height:100%;display:grid;place-items:center;overflow:hidden;background:#000}
+.se-media{width:100%;height:100%;object-fit:cover;display:block;transition:filter 0.2s ease}
+.se-text-overlay{position:absolute;top:24%;left:50%;transform:translate(-50%,-50%);max-width:86%;text-align:center;font-weight:700;font-size:22px;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,0.85);padding:8px 14px;border-radius:12px;pointer-events:none;z-index:5}
+.se-sticker-badge{position:absolute;z-index:6;background:rgba(20,20,20,0.78);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.22);color:#fff;padding:7px 14px;border-radius:14px;font-size:13px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,0.45);cursor:pointer}
+.se-music-pill{top:14%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.se-mention-pill{top:38%;left:50%;transform:translateX(-50%);color:#4da6ff}
+.se-ai-label{bottom:18%;left:50%;transform:translateX(-50%);font-size:11px;padding:4px 10px;border-radius:8px;opacity:0.9}
+.se-top-bar{position:absolute;top:0;left:0;right:0;z-index:12;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:linear-gradient(to bottom,rgba(0,0,0,0.72),transparent)}
+.se-tool-btn{background:rgba(0,0,0,0.45);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.18);color:#fff;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.se-tool-btn.active{background:#0095f6;border-color:#0095f6}
+.se-filter-strip{position:absolute;bottom:76px;left:0;right:0;z-index:12;display:flex;gap:10px;padding:8px 14px;overflow-x:auto;background:linear-gradient(to top,rgba(0,0,0,0.82),transparent);scrollbar-width:none}
+.se-filter-strip::-webkit-scrollbar{display:none}
+.se-fitem{min-width:58px;text-align:center;cursor:pointer;flex-shrink:0}
+.se-fcircle{width:52px;height:52px;border-radius:50%;margin:0 auto 4px;border:2px solid rgba(255,255,255,0.35);background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af);display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff}
+.se-fitem.active .se-fcircle{border-color:#fff;box-shadow:0 0 0 2px #0095f6}
+.se-fname{font-size:10px;color:#fff;white-space:nowrap}
+.se-bottom-bar{position:relative;z-index:14;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px 14px;background:#000;border-top:1px solid #1e1e1e}
+.se-share-btn{background:#fff;color:#000;border:0;border-radius:999px;padding:10px 18px;font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.se-panel-box{position:absolute;bottom:70px;left:12px;right:12px;z-index:16;background:#181818;border:1px solid #2e2e2e;border-radius:16px;padding:14px;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,0.75)}
+.se-music-row{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:#242424;margin-bottom:6px;cursor:pointer;font-size:13px}
+.se-music-row.selected{border:1.5px solid #0095f6;background:#172a3a}
+
+/* Instagram Chat Inbox, Circle Notes, Group Chats & Video/Audio Call */
+.inbox-top-bar{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
+.inbox-search-wrap{padding:8px 14px 4px}
+.inbox-search-input{width:100%;background:#262626;border:0;border-radius:12px;padding:9px 14px;color:#fff;font-size:14px;outline:none}
+body.light-theme .inbox-search-input{background:#efefef;color:#000}
+
+.notes-bar{display:flex;align-items:flex-start;gap:14px;padding:14px 14px 10px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+.notes-bar::-webkit-scrollbar{display:none}
+.note-item{min-width:74px;max-width:82px;text-align:center;cursor:pointer;flex-shrink:0;position:relative}
+.note-bubble{background:#262626;color:#fff;font-size:11px;line-height:1.25;padding:6px 9px;border-radius:14px;margin-bottom:-8px;position:relative;z-index:2;box-shadow:0 3px 10px rgba(0,0,0,0.28);max-width:82px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:26px;border:1px solid rgba(255,255,255,0.12)}
+body.light-theme .note-bubble{background:#ffffff;color:#111;border:1px solid #e2e2e2;box-shadow:0 3px 10px rgba(0,0,0,0.08)}
+.note-av{width:62px;height:62px;border-radius:50%;margin:0 auto 4px;overflow:hidden;background:#262626;display:grid;place-items:center;font-weight:700;font-size:20px;border:2px solid transparent}
+.note-item.has-note .note-av{border-color:#0095f6}
+.note-av img{width:100%;height:100%;object-fit:cover;display:block}
+.note-name{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0.88}
+
+.inbox-tabs{display:flex;align-items:center;gap:8px;padding:10px 14px 6px;overflow-x:auto;scrollbar-width:none}
+.inbox-tabs::-webkit-scrollbar{display:none}
+.inbox-tab-pill{background:#222;color:#ddd;border:0;border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.inbox-tab-pill.active{background:#fff;color:#000}
+.qg-vbadge{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:#0095f6;color:#fff;font-size:10px;font-weight:900;line-height:1;margin-left:4px;vertical-align:middle;flex-shrink:0}
+.qg-vbadge-sm{width:13px;height:13px;font-size:9px;margin-left:3px}
+.qg-plan-card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.qg-admin-box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+.chat-thread-row{position:relative;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.msg-req-card{margin:10px 14px;padding:12px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.msg-req-actions{display:flex;gap:8px;margin-top:10px}
+body.light-theme .inbox-tab-pill{background:#efefef;color:#222}
+body.light-theme .inbox-tab-pill.active{background:#111;color:#fff}
+
+/* Active Chat Screen: Flush at bottom with zero gap when #nav is hidden */
+#chat.screen.active{display:flex;flex-direction:column;height:100dvh;max-height:100dvh;overflow:hidden}
+body.in-chat .app{padding-bottom:0!important;height:100dvh;max-height:100dvh;overflow:hidden}
+.chat-hdr{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line);gap:8px;flex-shrink:0;background:var(--bg)}
+.chat-hdr-actions{display:flex;align-items:center;gap:6px}
+.chat-ico-btn{background:none;border:0;color:inherit;font-size:20px;padding:6px 8px;border-radius:50%;cursor:pointer;display:grid;place-items:center}
+.chat-ico-btn:hover{background:rgba(128,128,128,0.16)}
+.chat-input-bar{display:flex;gap:6px;align-items:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#000;border-top:1px solid var(--line);flex-shrink:0;z-index:10}
+body.light-theme .chat-input-bar{background:#fff}
+.chat-tool-round{background:#222;color:#fff;border:0;border-radius:50%;width:36px;height:36px;padding:0;display:grid;place-items:center;cursor:pointer;flex-shrink:0;font-size:16px}
+body.light-theme .chat-tool-round{background:#efefef;color:#111}
+.chat-extras-drawer{background:#161616;border-top:1px solid #2b2b2b;padding:10px 12px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex-shrink:0}
+body.light-theme .chat-extras-drawer{background:#f7f7f7;border-top:1px solid #e0e0e0}
+.chat-extra-tile{background:#242424;color:#fff;border:0;border-radius:12px;padding:10px 6px;font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e4e4e4}
+
+/* Fullscreen WhatsApp-Style PiP + Tap-to-Swap Audio / Video Call Overlay */
+.call-screen{position:fixed;inset:0;background:#07090e;z-index:60;display:none;flex-direction:column;justify-content:space-between;color:#fff;overflow:hidden}
+.call-screen.show{display:flex}
+.call-top-info{position:absolute;top:0;left:0;right:0;text-align:center;z-index:25;padding:calc(16px + env(safe-area-inset-top)) 16px 24px;background:linear-gradient(to bottom,rgba(0,0,0,0.75),transparent);pointer-events:none}
+.call-badge{display:inline-block;background:rgba(255,255,255,0.16);backdrop-filter:blur(6px);padding:4px 12px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:0.4px;margin-bottom:6px}
+.call-stage{position:relative;flex:1;width:100%;height:100%;overflow:hidden;background:#0b0f17}
+.call-grid{width:100%;height:100%;position:relative}
+.call-grid.group-mode{display:grid;gap:8px;padding:96px 12px 110px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));align-items:center;justify-items:center}
+.call-tile{width:100%;height:100%;background:#121722;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;position:relative;overflow:hidden}
+.call-grid.group-mode .call-tile{min-height:160px;border-radius:16px;border:1px solid rgba(255,255,255,0.14)}
+/* 1-on-1 Main Fullscreen Slot */
+.call-tile.main-slot{position:absolute;inset:0;width:100%;height:100%;z-index:5;border-radius:0;border:0}
+/* 1-on-1 Floating WhatsApp-Style PiP Bubble */
+.call-tile.pip-slot{position:absolute;top:calc(88px + env(safe-area-inset-top));right:14px;width:112px;height:158px;border-radius:16px;z-index:20;border:2px solid rgba(255,255,255,0.45);box-shadow:0 12px 30px rgba(0,0,0,0.65);cursor:pointer;transition:transform .18s ease}
+.call-tile.pip-slot:active{transform:scale(0.95)}
+.call-tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.call-tile.mirror-video video{transform:scaleX(-1)}
+.call-tile-avatar{width:88px;height:88px;border-radius:50%;background:#263248;display:grid;place-items:center;font-size:34px;font-weight:800;z-index:2;border:2px solid rgba(255,255,255,0.18)}
+.call-tile.pip-slot .call-tile-avatar{width:46px;height:46px;font-size:18px}
+.call-tile-label{position:absolute;bottom:112px;left:50%;transform:translateX(-50%);z-index:10;background:rgba(0,0,0,0.62);backdrop-filter:blur(6px);padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.call-tile.pip-slot .call-tile-label{bottom:6px;left:6px;right:6px;transform:none;font-size:10px;padding:2px 6px;text-align:center;overflow:hidden;text-overflow:ellipsis}
+.call-grid.group-mode .call-tile-label{bottom:10px}
+.call-controls{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:14px;z-index:30;padding:18px 16px calc(26px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(0,0,0,0.82),transparent)}
+.call-ctrl-btn{width:54px;height:54px;border-radius:50%;border:0;background:rgba(255,255,255,0.18);backdrop-filter:blur(8px);color:#fff;font-size:21px;display:grid;place-items:center;cursor:pointer}
+.call-ctrl-btn.off{background:#fff;color:#111}
+.call-ctrl-btn.end{background:#ff3b30;color:#fff;width:62px;height:62px;font-size:24px}
+
+/* Fullscreen Instagram/YouTube-Style Live Studio & Viewer */
+.live-studio-screen{position:fixed;inset:0;background:#000;z-index:72;display:none;flex-direction:column;justify-content:space-between;color:#fff;overflow:hidden}
+.live-studio-screen.show{display:flex}
+.live-video-wrap{position:absolute;inset:0;width:100%;height:100%;background:#090a0f;display:grid;place-items:center;overflow:hidden}
+.live-video-el{width:100%;height:100%;object-fit:cover}
+.live-video-el.mirrored{transform:scaleX(-1)}
+.live-top-hud{position:relative;z-index:12;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(14px + env(safe-area-inset-top)) 14px 16px;background:linear-gradient(to bottom,rgba(0,0,0,0.72),transparent)}
+.live-pill-badge{background:#ff2e4d;color:#fff;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:800;letter-spacing:0.5px}
+.live-viewer-pill{background:rgba(0,0,0,0.55);backdrop-filter:blur(6px);color:#fff;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid rgba(255,255,255,0.18)}
+.live-bottom-hud{position:relative;z-index:12;display:flex;flex-direction:column;gap:10px;padding:18px 14px calc(18px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(0,0,0,0.86),transparent)}
+.live-chat-feed{max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;scrollbar-width:none}
+.live-chat-feed::-webkit-scrollbar{display:none}
+.live-chat-msg{background:rgba(0,0,0,0.52);backdrop-filter:blur(4px);padding:6px 11px;border-radius:14px;font-size:12.5px;max-width:86%;align-self:flex-start;border:1px solid rgba(255,255,255,0.1)}
+.live-chat-row{display:flex;align-items:center;gap:8px}
+.live-chat-inp{flex:1;background:rgba(0,0,0,0.55);border:1px solid rgba(255,255,255,0.28);border-radius:999px;padding:8px 14px;color:#fff;font-size:13px;outline:none}
+.live-ico-btn{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,0.2);backdrop-filter:blur(6px);color:#fff;font-size:17px;display:grid;place-items:center;cursor:pointer;flex-shrink:0}
+.live-ico-btn.off{background:#fff;color:#111}
+.live-end-btn{background:#ff2e4d;color:#fff;border:0;border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+.live-floating-heart{position:absolute;bottom:115px;right:24px;font-size:28px;z-index:16;pointer-events:none;animation:liveHeartRise 1.2s ease-out forwards}
+@keyframes liveHeartRise{0%{transform:translateY(0) scale(0.7);opacity:1}100%{transform:translateY(-130px) scale(1.25);opacity:0}}
+.live-active-banner{margin:10px 14px 0;padding:10px 14px;border-radius:14px;background:linear-gradient(90deg,#2b0a14,#1a1026);border:1px solid rgba(255,46,77,0.45);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
+
+.incoming-call-banner{position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;z-index:80;background:#151b26;border:1.5px solid #3c5070;border-radius:20px;padding:14px 16px;color:#fff;display:none;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 14px 36px rgba(0,0,0,0.82)}
+.incoming-call-banner.show{display:flex}
+.inc-call-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.inc-call-btn{border:0;border-radius:999px;padding:10px 16px;font-weight:800;font-size:13px;color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.inc-call-btn.decline{background:#ff3b30}
+.inc-call-btn.join{background:#34c759;color:#08160c}
+
+/* Rotating Neon Story Ring & Seen/Unseen Crystal Clear State */
+@keyframes neonRingRotate {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+.story-ring-wrap {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  margin: 0 auto 4px;
+  display: grid;
+  place-items: center;
+}
+.story-ring-neon {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding: 3px;
+}
+.story-ring-neon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(#00f5d4, #ff007f, #7b2cbf, #00bbf9, #38b000, #ff007f, #00f5d4);
+  animation: neonRingRotate 2.4s linear infinite;
+  box-shadow: 0 0 10px rgba(0, 245, 212, 0.55), 0 0 16px rgba(255, 0, 127, 0.45);
+  z-index: 0;
+}
+.story-ring-neon .story-inner-white {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #ffffff;
+  padding: 2.5px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.story-ring-neon .bubble {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: #ffffff;
+  color: #000000;
+}
+.story-ring-seen {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  background: #ffffff;
+}
+.story-ring-seen .story-inner-white {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #ffffff;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.story-ring-seen .bubble {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: #ffffff;
+  color: #000000;
+}
+#navProfileTab.active #navProfilePic {
+  border-width: 2.5px;
+  box-shadow: 0 0 0 1.5px currentColor;
+}
+
+/* Quickgram Verified Plans (₹99 Starter vs ₹799 Creator Pro) */
+.qg-plan-badge-pro {
+  display: inline-block;
+  background: linear-gradient(90deg, #0095f6, #833ab4, #fd1d1d);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+.qg-plan-badge-starter {
+  display: inline-block;
+  background: rgba(0, 149, 246, 0.16);
+  color: #0095f6;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.3px;
+}
+.qg-plan-features {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+}
+.qg-plan-features li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.35;
+}
+.qg-creator-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: linear-gradient(90deg, #833ab4, #fd1d1d, #fcb045);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+</style></head><body class="light-theme"><div class="app" id="appRoot">
+<header id="mainHeader" class="hidden">
+  <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
+  <div class="h-icons">
+    <button class="h-btn" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
+    <button class="h-btn" onclick="go('notifications')" title="Activity">♡<span id="notifBadge" class="badge hidden"></span></button>
+  </div>
+</header>
+<main style="flex:1;min-height:0;display:flex;flex-direction:column">
+<!-- Auth Screen -->
+<section id="auth" class="screen active"><div class="card" style="margin-top:8vh;padding:24px;text-align:center"><div class="logo" style="font-size:40px;margin-bottom:6px">Quickgram</div><p id="authSubtitle" class="muted small" style="margin-bottom:18px">Log in to see photos and stories from your friends.</p><div id="nameField" class="hidden" style="text-align:left">
+  <input id="displayName" class="field" maxlength="30" placeholder="Full Name">
+  <input id="usernameInput" class="field" maxlength="30" placeholder="Username (e.g. @vikram)">
+</div>
+<input id="email" class="field" type="text" placeholder="Email address or Username">
+<input id="password" class="field" type="password" autocomplete="current-password" placeholder="Password">
+<button id="authSubmitBtn" type="button" class="btn" onclick="authAction()">Log in</button><div style="margin:14px 0;color:#737373;font-size:12px">OR</div><button type="button" class="btn2" style="width:100%;padding:11px 14px;background:#ffffff;color:#1f1f1f;border:1px solid #dadce0;border-radius:10px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 1px 3px rgba(0,0,0,0.08);cursor:pointer" onclick="googleLogin()"><svg viewBox="0 0 24 24" style="width:20px;height:20px;flex-shrink:0"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.54-1.14 2.85-2.4 3.72v3.05h3.88c2.27-2.09 3.565-5.17 3.565-8.21z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg><span>Continue with Google</span></button><p id="authMsg" class="muted small" style="margin-top:10px"></p><div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"><button type="button" style="background:none;border:0;color:var(--blue);font-weight:600" onclick="openCreateAccountModal()" id="authToggle">Don't have an account? Create an account.</button></div></div></section>
+<div id="createAccountModal" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;padding:18px">
+  <div class="card" style="width:100%;max-width:400px;padding:22px;text-align:center;position:relative;background:#fff;color:#111;border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,0.35)">
+    <button type="button" onclick="closeCreateAccountModal()" style="position:absolute;top:12px;right:14px;background:none;border:0;font-size:20px;font-weight:700;color:#555;cursor:pointer">✕</button>
+    <div class="logo" style="font-size:32px;margin-bottom:4px">Quickgram</div>
+    <p class="muted small" style="margin-bottom:16px">Create an account to see photos and stories from your friends.</p>
+    <div style="text-align:left">
+      <input id="modalDisplayName" class="field" maxlength="30" placeholder="Full Name">
+      <input id="modalUsernameInput" class="field" maxlength="30" placeholder="Username (e.g. @vikram)">
+      <input id="modalEmail" class="field" type="email" placeholder="Email address">
+      <input id="modalPassword" class="field" type="password" autocomplete="new-password" placeholder="Password (min 8 chars)">
     </div>
+    <button id="modalCreateBtn" type="button" class="btn" onclick="submitCreateAccountModal()">Create an account</button>
+    <p id="modalAuthMsg" class="muted small" style="margin-top:10px;color:#c62828"></p>
+    <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+      <button type="button" style="background:none;border:0;color:var(--blue);font-weight:600;cursor:pointer" onclick="closeCreateAccountModal()">Already have an account? Log in.</button>
+    </div>
+  </div>
+</div>
 
-    <!-- Main Workspace -->
-    <main class="workspace">
-      <!-- CodeMirror Container -->
-      <section id="view-code" class="pane active"></section>
 
-      <!-- Live Preview Container (HTML/CSS/MD/SVG) -->
-      <section id="view-preview" class="pane">
-        <iframe id="preview-frame" sandbox="allow-scripts allow-same-origin" title="Live Preview"></iframe>
-      </section>
+<!-- Home Feed -->
+<section id="feed" class="screen">
+  <div id="storiesBar" class="stories"><div class="story" onclick="openCreateStory()"><div class="bubble">＋</div>Your story</div></div>
+  <div id="feedList"></div>
+</section>
 
-      <!-- CSV Table Grid Container -->
-      <section id="view-table" class="pane">
-        <div class="csv-toolbar">
-          <button id="csv-add-row" class="pill-btn sm">+ Row</button>
-          <button id="csv-add-col" class="pill-btn sm">+ Col</button>
-          <button id="csv-del-row" class="pill-btn sm danger">- Last Row</button>
-          <input id="csv-filter" type="search" placeholder="Filter rows..." />
-        </div>
-        <div id="csv-grid-wrap" class="csv-grid-wrap"></div>
-      </section>
+<!-- Reels Vertical Feed -->
+<section id="reels" class="screen">
+  <div class="reels-top-bar">
+    <button class="h-btn" style="font-size:26px;text-shadow:none" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
+    <div class="reels-tabs">
+      <button id="reelTabAll" class="reels-tab-btn active" onclick="switchReelFilter('all')">Reels</button>
+      <button id="reelTabFriends" class="reels-tab-btn" onclick="switchReelFilter('friends')">Friends <span class="friends-stack"><span>👤</span><span>👤</span></span></button>
+    </div>
+    <div style="width:28px"></div>
+  </div>
+  <div id="reelsList" class="reels-feed"></div>
+</section>
 
-      <!-- PDF Viewer & Editor Container -->
-      <section id="view-pdf" class="pane">
-        <div class="pdf-toolbar">
-          <button id="pdf-prev" class="pill-btn sm">◀</button>
-          <span id="pdf-page-info" class="pdf-info">1 / 1</span>
-          <button id="pdf-next" class="pill-btn sm">▶</button>
-          <button id="pdf-zoom-out" class="pill-btn sm">-</button>
-          <button id="pdf-zoom-in" class="pill-btn sm">+</button>
-          <button id="pdf-add-text" class="pill-btn sm primary">+ Add Text</button>
-          <button id="pdf-rotate" class="pill-btn sm">↻ Rotate</button>
-          <button id="pdf-del-page" class="pill-btn sm danger">🗑 Page</button>
-          <button id="pdf-new-blank" class="pill-btn sm">+ Blank Page</button>
-        </div>
-        <div id="pdf-canvas-wrap" class="pdf-canvas-wrap">
-          <canvas id="pdf-canvas"></canvas>
-        </div>
-      </section>
-    </main>
+<!-- Explore & Search -->
+<section id="discover" class="screen">
+  <div style="padding:10px 14px"><input id="searchBox" class="field" style="margin:0;background:#262626;border:0" placeholder="Search by name or @username..." oninput="searchUsers()"></div>
+  <div id="usersList"></div>
+  <div style="padding:10px 14px 6px;font-weight:700;font-size:13px;color:var(--muted)">EXPLORE PUBLIC POSTS</div>
+  <div id="exploreGrid" class="grid"></div>
+</section>
 
-    <!-- Slide-out File Drawer (Saved & Recent Files) -->
-    <aside id="file-drawer" class="drawer hidden">
-      <div class="drawer-backdrop" id="drawer-backdrop"></div>
-      <div class="drawer-panel">
-        <div class="drawer-header">
-          <h3>Saved Workspace Files</h3>
-          <button id="btn-drawer-close" class="icon-btn sm">✕</button>
+<!-- Create Post -->
+<section id="create" class="screen">
+  <div class="title-bar"><span>New Post</span><button style="background:none;border:0;color:var(--blue);font-weight:700" id="publishBtn" onclick="createPost()">Share</button></div>
+  <div style="padding:14px">
+    <input type="file" id="photoInput" accept="image/*" class="hidden" onchange="handlePhotoSelect(event)">
+    <button type="button" class="btn2" style="width:100%;padding:14px;margin-bottom:12px" onclick="$('photoInput').click()">📷 Select Photo from Gallery</button>
+    <div id="photoPreviewWrap" class="previewbox hidden">
+      <img id="photoPreview" alt="Preview">
+      <button type="button" class="removeimg" onclick="clearPhoto()">✕</button>
+    </div>
+    <textarea id="caption" class="field" rows="3" maxlength="500" placeholder="Write a caption..."></textarea>
+    <input id="postLocation" class="field" maxlength="40" placeholder="📍 Add location (e.g. Jaipur, India)">
+    <div class="card" style="margin:0 0 12px;padding:12px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <div>
+          <b style="font-size:13px">Schedule post</b>
+          <div class="xs muted">Publish later or share right now</div>
         </div>
-        <div class="drawer-sub">
-          <span>Files stay saved in local app storage & can be exported anytime.</span>
-        </div>
-        <ul id="file-list" class="file-list"></ul>
+        <button type="button" id="schedulePostToggleBtn" class="btn2" onclick="toggleCreatePostSchedule()">Schedule: OFF</button>
       </div>
-    </aside>
-
-    <!-- New File Modal -->
-    <div id="modal-new-file" class="modal hidden">
-      <div class="modal-card">
-        <h3>Create New File</h3>
-        <label>File Name (with extension)
-          <input id="new-file-name" type="text" placeholder="e.g. index.html, data.csv, style.css, note.pdf" />
-        </label>
-        <label>Template / File Type
-          <select id="new-file-template">
-            <option value="html">HTML5 Page (.html)</option>
-            <option value="css">CSS Stylesheet (.css)</option>
-            <option value="js">JavaScript (.js)</option>
-            <option value="csv">CSV Spreadsheet (.csv)</option>
-            <option value="json">JSON Data (.json)</option>
-            <option value="py">Python Script (.py)</option>
-            <option value="kt">Kotlin / Android (.kt)</option>
-            <option value="md">Markdown (.md)</option>
-            <option value="pdf">Blank Editable PDF (.pdf)</option>
-            <option value="txt">Plain Text / Custom (.txt)</option>
-          </select>
-        </label>
-        <div class="modal-actions">
-          <button id="btn-new-cancel" class="pill-btn">Cancel</button>
-          <button id="btn-new-confirm" class="pill-btn primary">Create & Open</button>
-        </div>
+      <div id="schedulePostFields" class="hidden" style="margin-top:10px">
+        <input type="datetime-local" id="schedulePostTimeInput" class="field" style="margin:0">
       </div>
     </div>
+    <p id="postMsg" class="muted small"></p>
+  </div>
+</section>
 
-    <!-- PDF Add Text Modal -->
-    <div id="modal-pdf-text" class="modal hidden">
-      <div class="modal-card">
-        <h3>Add Text to PDF Page</h3>
-        <label>Text Content
-          <textarea id="pdf-text-input" rows="3" placeholder="Enter text to stamp on current page..."></textarea>
-        </label>
-        <div class="row-2">
-          <label>X Position (pt)
-            <input id="pdf-text-x" type="number" value="50" min="0" />
-          </label>
-          <label>Y Position (pt from bottom)
-            <input id="pdf-text-y" type="number" value="700" min="0" />
-          </label>
-        </div>
-        <div class="row-2">
-          <label>Font Size
-            <input id="pdf-text-size" type="number" value="16" min="6" max="72" />
-          </label>
-          <label>Color
-            <input id="pdf-text-color" type="color" value="#1e293b" />
-          </label>
-        </div>
-        <div class="modal-actions">
-          <button id="btn-pdf-text-cancel" class="pill-btn">Cancel</button>
-          <button id="btn-pdf-text-apply" class="pill-btn primary">Apply to Page</button>
-        </div>
+<!-- Own Profile -->
+<section id="profile" class="screen">
+  <div class="title-bar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="h-btn" style="font-size:26px" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
+      <span id="profTopUsername">Profile</span>
+    </div>
+    <button class="h-btn" style="font-size:22px" onclick="go('settings')" title="Settings">☰</button>
+  </div>
+  <div class="ig-prof-top">
+    <div class="ig-prof-pic-wrap" onclick="openCreateStory()" title="Add to story">
+      <div class="ig-prof-pic"><div id="myAvatar" class="ig-prof-pic-inner">Q</div></div>
+      <div class="ig-prof-add-badge">+</div>
+    </div>
+    <div class="ig-prof-right">
+      <div id="myName" class="ig-prof-name-top">Member</div>
+      <div class="stats">
+        <div><b id="postCount">0</b><span class="small">posts</span></div>
+        <div onclick="openMyList('followers')" style="cursor:pointer"><b id="followerCount">0</b><span class="small">followers</span></div>
+        <div onclick="openMyList('following')" style="cursor:pointer"><b id="followingCount">0</b><span class="small">following</span></div>
       </div>
     </div>
+  </div>
+  <div class="ig-bio-box">
+    <div id="myBio" style="white-space:pre-line"></div>
+    <a id="myLink" class="small" style="color:#4da6ff;text-decoration:none;display:block;margin-top:3px;font-weight:600" target="_blank"></a>
+  </div>
+  <div class="ig-prof-btns">
+    <button type="button" class="btn2" style="flex:1" onclick="openEditProfile()">Edit profile</button>
+    <button type="button" class="btn2" style="flex:1" onclick="shareOwnProfile()">Share profile</button>
+  </div>
+  <div id="myHighlightsBar" class="highlights-bar">
+    <div class="hl-item" onclick="openHighlightCreator()">
+      <div class="hl-ring new-btn">+</div>
+      <div class="hl-label">New</div>
+    </div>
+  </div>
+  <div class="subtabs">
+    <button id="tabMyPosts" class="subtab active" onclick="switchProfileTab('posts')">⊞</button>
+    <button id="tabSavedPosts" class="subtab" onclick="switchProfileTab('saved')">🔖</button>
+  </div>
+  <div id="myPosts" class="grid"></div>
+  <div id="savedPostsGrid" class="grid hidden"></div>
+</section>
 
-    <!-- Hidden Native File Picker -->
-    <input id="native-file-input" type="file" class="hidden" accept="*/*" />
+<!-- Other User Profile -->
+<section id="userProfile" class="screen">
+  <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('discover')">←</button><span id="upHeaderName">Profile</span></div><button id="upBlockBtn" class="btn2 btn-danger" onclick="toggleBlockViewedUser()">Block</button></div>
+  <div class="ig-prof-top">
+    <div class="ig-prof-pic"><div id="upAvatar" class="ig-prof-pic-inner">Q</div></div>
+    <div class="ig-prof-right">
+      <div id="upName" class="ig-prof-name-top">Member</div>
+      <div class="stats">
+        <div><b id="upPostCount">0</b><span class="small">posts</span></div>
+        <div id="upFollowerStatClick"><b id="upFollowerCount">0</b><span class="small">followers</span></div>
+        <div id="upFollowingStatClick"><b id="upFollowingCount">0</b><span class="small">following</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="ig-bio-box">
+    <div id="upBio" style="white-space:pre-line"></div>
+    <a id="upLink" class="small" style="color:#4da6ff;text-decoration:none;display:block;margin-top:3px;font-weight:600" target="_blank"></a>
+  </div>
+  <div class="ig-prof-btns">
+    <div id="upFollowWrap" style="flex:1"></div>
+    <button id="upMsgBtn" class="btn2 hidden" style="flex:1" onclick="messageViewedUser()">Message</button>
+  </div>
+  <div id="upPosts" class="grid"></div>
+</section>
 
-    <!-- Toast Notification -->
-    <div id="toast" class="toast hidden"></div>
+<!-- Direct Messages Inbox -->
+<section id="inbox" class="screen">
+  <div class="inbox-top-bar">
+    <div style="display:flex;align-items:center;gap:10px">
+      <button class="h-btn" onclick="go('feed')">←</button>
+      <b id="inboxUsernameHdr" style="font-size:18px">Messages</b>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <button class="h-btn" style="font-size:18px" onclick="toggleInboxSelectMode()" title="Select chats">☑️</button>
+      <button class="h-btn" style="font-size:21px" onclick="openNewChatComposer()" title="New message or Group">✏️</button>
+    </div>
   </div>
 
-  <script type="module" src="/src/main.js"></script>
-</body>
-</html>
+  <div class="inbox-search-wrap">
+    <input id="inboxSearchInput" class="inbox-search-input" placeholder="Search friends or groups..." oninput="filterInboxChats()">
+  </div>
+
+  <div id="friendsNotesBar" class="notes-bar"></div>
+
+  <div class="inbox-tabs">
+    <button id="itab-primary" class="inbox-tab-pill active" onclick="switchInboxTab('primary')">Primary</button>
+    <button id="itab-groups" class="inbox-tab-pill" onclick="switchInboxTab('groups')">Groups</button>
+    <button id="itab-requests" class="inbox-tab-pill" onclick="switchInboxTab('requests')">Requests</button>
+    <button id="itab-general" class="inbox-tab-pill" onclick="switchInboxTab('general')">General</button>
+  </div>
+
+  <div id="inboxSelectBar" class="hidden" style="display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#1b2838;color:#fff;font-size:13px">
+    <b id="inboxSelectedCount">0 selected</b>
+    <div style="display:flex;gap:10px">
+      <button class="se-tool-btn" onclick="bulkDeleteSelectedChats()">🗑 Delete</button>
+      <button class="se-tool-btn" onclick="toggleInboxSelectMode()">Done</button>
+    </div>
+  </div>
+
+  <div id="chatList"></div>
+</section>
+
+<!-- Real-time Chat Thread -->
+<section id="chat" class="screen">
+  <div class="chat-hdr">
+    <div style="display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer" onclick="openChatDetailsModal()">
+      <button class="h-btn" onclick="event.stopPropagation();closeChat()">←</button>
+      <div id="chatHeaderAvatar" class="avatar" style="width:36px!important;height:36px!important;margin:0!important">Q</div>
+      <div style="min-width:0">
+        <b id="chatTitle" style="display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Chat</b>
+        <span id="chatSubtitle" class="muted xs">Active now • Tap for info</span>
+      </div>
+    </div>
+    <div class="chat-hdr-actions">
+      <button class="chat-ico-btn" onclick="startCall('audio')" title="Audio Call">📞</button>
+      <button class="chat-ico-btn" onclick="startCall('video')" title="Video Call">📹</button>
+      <button class="chat-ico-btn" onclick="openChatDetailsModal()" title="Chat settings">ⓘ</button>
+    </div>
+  </div>
+  <div id="vanishModeBanner" class="hidden" style="background:#1a1026;color:#e0c3ff;border-bottom:1px solid #382254;padding:7px 14px;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:space-between">
+    <span>👻 Vanish Mode ON • Seen messages disappear when chat closes</span>
+    <button type="button" class="btn2" style="padding:3px 10px;font-size:11px" onclick="toggleChatVanishMode(false)">Turn Off</button>
+  </div>
+
+  <div id="messages" class="msg-wrap"></div>
+
+  <div id="chatExtrasDrawer" class="chat-extras-drawer hidden">
+    <button class="chat-extra-tile" onclick="sendQuickChatLocation()"><span>📍</span><span>Location</span></button>
+    <button class="chat-extra-tile" onclick="sendQuickSavedReply()"><span>💬</span><span>Saved reply</span></button>
+    <button class="chat-extra-tile" onclick="openChatDetailsModal()"><span>🎨</span><span>Theme</span></button>
+    <button class="chat-extra-tile" onclick="startCall('video')"><span>📹</span><span>Video call</span></button>
+  </div>
+
+  <div class="chat-input-bar" id="chatInputBar">
+    <input type="file" id="chatPhotoInput" accept="image/*" class="hidden" onchange="sendChatPhoto(event)">
+    <button class="chat-tool-round" style="background:#0095f6;color:#fff" onclick="$('chatPhotoInput').click()" title="Camera / Photo">📷</button>
+    <input id="messageText" class="field" style="margin:0;flex:1;border-radius:22px;padding:9px 14px" maxlength="1000" placeholder="Message..." onkeydown="if(event.key==='Enter')sendMessage()">
+    <button class="chat-tool-round" onclick="sendQuickHeart()" title="Send Heart">❤️</button>
+    <button class="chat-tool-round" onclick="toggleChatExtrasDrawer()" title="More tools">＋</button>
+    <button style="background:none;border:0;color:var(--blue);font-weight:700;padding:0 6px" onclick="sendMessage()">Send</button>
+  </div>
+</section>
+
+<!-- Activity & Follow Requests -->
+<section id="notifications" class="screen">
+  <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('feed')">←</button><span>Activity</span></div></div>
+  <div style="padding:10px 16px 4px;font-weight:700;font-size:13px;color:var(--muted)">FOLLOW REQUESTS</div>
+  <div id="requests"></div>
+  <div style="padding:14px 16px 4px;font-weight:700;font-size:13px;color:var(--muted)">RECENT ACTIVITY</div>
+  <div id="activityFeed"></div>
+</section>
+
+<!-- Settings -->
+<section id="settings" class="screen">
+  <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('profile')">←</button><span>Settings and privacy</span></div></div>
+  <div class="card">
+    <div id="adminVerificationRow" class="row hidden" style="background:rgba(0,149,246,0.1);border-radius:10px;margin-bottom:6px">
+      <div><b>🛡 Admin Verification Panel</b><div class="xs muted">Grant or revoke free badges</div></div>
+      <button class="btn2" style="background:#0095f6;color:#fff" onclick="openAdminVerificationPanel()">Open</button>
+    </div>
+    <div class="row"><span>Get Verified Plans</span><button class="btn2" onclick="openVerifiedPlansModal()">View Plans</button></div>
+    <div class="row"><span>Account privacy</span><button id="privacyToggleBtn" class="btn2 active-state" onclick="togglePrivacy()">Private 🔒</button></div>
+    <div class="row"><span>App permissions (Camera, Mic, Location, Notifications)</span><button class="btn2" onclick="requestAllAppPermissions(true)">Allow</button></div>
+    <div class="row"><span>Blocked accounts</span><button class="btn2" onclick="showBlocked()">Manage</button></div>
+    <div class="row"><span>Privacy Policy</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/privacy-policy.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
+    <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
+    <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
+    <div class="row"><span>Archive</span><button class="btn2" onclick="qgOpenArchive()">Open</button></div>
+    <div class="row"><span>Close Friends 💚</span><button class="btn2" onclick="qgOpenCloseFriends()">Manage</button></div>
+    <div class="row"><span>Saved Collections 📁</span><button class="btn2" onclick="qgOpenCollections()">View</button></div>
+    <div class="row"><span>Broadcast Channels 📢</span><button class="btn2" onclick="qgOpenChannels()">Open</button></div>
+    <div class="row"><span>Insights 📊</span><button class="btn2" onclick="qgOpenInsights()">View</button></div>
+    <div class="row"><span>Scheduled Posts 🗓️</span><button class="btn2" onclick="qgOpenScheduled()">View</button></div>
+    <div class="row"><span>Shop 🛍️</span><button class="btn2" onclick="qgOpenShop()">Open</button></div>
+    <div class="row"><span>Guides 📖</span><button class="btn2" onclick="qgOpenGuides()">View</button></div>
+    <div class="row"><span>QR / Nametag 📷</span><button class="btn2" onclick="qgShowQR()">Show</button></div>
+    <div class="row"><span>Vanish Mode 👻</span><button class="btn2" onclick="qgToggleVanish()">Toggle</button></div>
+    <div class="row"><span>Version</span><b>3.3.4</b></div>
+    <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
+  </div>
+</section>
+</main>
+
+<!-- Instagram 5-Tab Bottom Bar (Hidden while inside a Chat) -->
+<nav id="nav" class="bottom hidden">
+  <button class="tab active" onclick="go('feed')" title="Home">⌂</button>
+  <button class="tab" onclick="go('reels')" title="Reels">▶</button>
+  <button class="tab" onclick="go('inbox')" title="Messages">✉<span id="inboxBadge" class="badge hidden" style="top:8px;right:10px"></span></button>
+  <button class="tab" onclick="go('discover')" title="Search">⌕</button>
+  <button id="navProfileTab" class="tab" onclick="go('profile')" title="Profile"><span id="navProfilePic" style="width:28px;height:28px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:12px;font-weight:800;border:1.5px solid currentColor;background:transparent">◎</span></button>
+</nav>
+</div>
+
+<!-- Single Message Long-Press Action Sheet -->
+<div id="msgActionModal" class="modal" style="z-index:52" onclick="if(event.target===this)closeMsgActionModal()">
+  <div class="sheet">
+    <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 12px"></div>
+    <div style="text-align:center;font-weight:700;margin-bottom:12px" id="msgActionTitle">Message options</div>
+    <div id="msgActionBody" class="ig-mlist"></div>
+    <button class="btn2" style="width:100%;padding:11px" onclick="closeMsgActionModal()">Cancel</button>
+  </div>
+</div>
+
+<div id="chatRowActionModal" class="modal" style="z-index:53" onclick="if(event.target===this)closeChatRowActionModal()">
+  <div class="sheet">
+    <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 12px"></div>
+    <div style="text-align:center;font-weight:700;margin-bottom:12px" id="chatRowActionTitle">Chat options</div>
+    <div id="chatRowActionBody" class="ig-mlist"></div>
+    <button class="btn2" style="width:100%;padding:11px" onclick="closeChatRowActionModal()">Cancel</button>
+  </div>
+</div>
+
+<div id="verifiedPlansModal" class="modal" style="z-index:54" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="sheet">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <b>✓ Quickgram Verified Plans</b>
+      <button class="h-btn" onclick="$('verifiedPlansModal').classList.remove('show')">✕</button>
+    </div>
+    <div id="verifiedPlansBody"></div>
+  </div>
+</div>
+
+<div id="adminVerificationModal" class="modal" style="z-index:55" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="sheet">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <b>🛡 Admin Verification Panel</b>
+      <button class="h-btn" onclick="$('adminVerificationModal').classList.remove('show')">✕</button>
+    </div>
+    <div id="adminVerificationBody"></div>
+  </div>
+</div>
+
+<!-- Modals -->
+<div id="cropModal" class="modal" onclick="if(event.target===this)cancelCrop()"><div class="sheet" style="text-align:center">
+  <div style="font-weight:700;margin-bottom:12px">Crop & Adjust Photo</div>
+  <div style="margin:10px auto;max-width:320px;max-height:320px;overflow:hidden;border-radius:12px;background:#000;display:grid;place-items:center">
+    <canvas id="cropCanvas" style="max-width:100%;max-height:300px;display:block;margin:auto"></canvas>
+  </div>
+  <div style="display:flex;gap:10px;margin-top:16px">
+    <button class="btn2" style="flex:1" onclick="cancelCrop()">Cancel</button>
+    <button class="btn" style="flex:1" onclick="applyCrop()">Crop & Use</button>
+  </div>
+</div></div>
+
+<div id="userListModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)" id="userListTitle">Users</div>
+  <div id="userListContent" style="margin:12px 0;max-height:55vh;overflow:auto"></div>
+</div></div>
+
+<div id="liveModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="text-align:center;padding:22px">
+  <div style="font-size:42px;margin-bottom:8px">🔴</div>
+  <b>Go Live on Quickgram</b>
+  <p class="muted small" style="margin:8px 0 12px">Start a live video stream with real-time camera, mic, flip, and live chat.</p>
+  <input id="liveTitleInput" class="field" maxlength="80" placeholder="Add a live title (optional, e.g. Live with friends)...">
+  <button id="goLiveStartBtn" class="btn btn-danger" style="padding:12px;font-size:15px" onclick="startLiveBroadcast()">🔴 Go Live Now</button>
+</div></div>
+
+<div id="liveStudioModal" class="live-studio-screen">
+  <div class="live-video-wrap">
+    <video id="liveCameraVideo" class="live-video-el mirrored" autoplay playsinline></video>
+    <div id="liveVideoFallback" class="hidden" style="text-align:center;padding:24px;z-index:3">
+      <div style="font-size:46px;margin-bottom:8px">📡</div>
+      <b id="liveFallbackHost" style="font-size:18px;display:block">Live Stream</b>
+      <span class="small muted" id="liveFallbackSub">Streaming live...</span>
+    </div>
+  </div>
+
+  <div class="live-top-hud">
+    <div style="display:flex;align-items:center;gap:8px;min-width:0">
+      <span class="live-pill-badge">LIVE</span>
+      <span id="liveViewerCountBadge" class="live-viewer-pill">👁 1</span>
+      <b id="liveHostNameHud" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Host</b>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <button id="liveFlipBtn" type="button" class="live-ico-btn" onclick="flipLiveStreamCamera()" title="Flip Camera">🔄</button>
+      <button id="liveMicBtn" type="button" class="live-ico-btn" onclick="toggleLiveStreamMic()" title="Mute/Unmute">🎙️</button>
+      <button id="liveCamBtn" type="button" class="live-ico-btn" onclick="toggleLiveStreamCam()" title="Camera On/Off">📷</button>
+      <button id="liveEndOrLeaveBtn" type="button" class="live-end-btn" onclick="stopOrLeaveLiveStream()">End</button>
+    </div>
+  </div>
+
+  <div class="live-bottom-hud">
+    <div id="liveTopicLabel" class="small" style="font-weight:700;color:#f3f4f6"></div>
+    <div id="liveChatMessagesList" class="live-chat-feed"></div>
+    <div class="live-chat-row">
+      <input id="liveChatInput" class="live-chat-inp" maxlength="200" placeholder="Say something in live..." onkeydown="if(event.key==='Enter')sendLiveChatComment()">
+      <button type="button" class="live-ico-btn" onclick="sendLiveChatComment()" title="Send">➤</button>
+      <button type="button" class="live-ico-btn" style="background:rgba(255,46,77,0.35)" onclick="sendLiveHeartReaction()" title="Send Heart">❤️</button>
+    </div>
+  </div>
+</div>
+
+<div id="postOptionsModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="background:#1c1c1c">
+  <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 14px"></div>
+  <div id="postOptionsBody"></div>
+</div></div>
+
+<div id="postInfoModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div id="postInfoBody"></div>
+</div></div>
+
+<div id="editPostModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b>Edit info</b><button id="saveEditPostBtn" style="background:none;border:0;color:var(--blue);font-weight:700" onclick="saveEditedPost()">Done</button></div>
+  <textarea id="editPostCaptionInput" class="field" rows="3" maxlength="500" placeholder="Write a caption..."></textarea>
+  <input id="editPostLocInput" class="field" maxlength="40" placeholder="📍 Location">
+</div></div>
+
+<div id="reelCommentModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Comments</div>
+  <div id="reelCommentList" style="margin:12px 0;max-height:45vh;overflow:auto"></div>
+  <div style="display:flex;gap:8px"><input id="reelCommentText" class="field" style="margin:0;flex:1" maxlength="300" placeholder="Add a comment..." onkeydown="if(event.key==='Enter')sendReelComment()"><button id="sendReelCommentBtn" style="background:none;border:0;color:var(--blue);font-weight:700" onclick="sendReelComment()">Post</button></div>
+</div></div>
+
+<div id="reelOptionsModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div id="reelOptionsBody"></div>
+</div></div>
+
+<div id="audioTrackModal" class="modal" style="z-index:48" onclick="if(event.target===this)closeAudioTrackModal()"><div class="sheet">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+    <b>Audio & Reels</b>
+    <button class="h-btn" onclick="closeAudioTrackModal()">✕</button>
+  </div>
+  <div id="audioTrackModalBody"></div>
+</div></div>
+
+<div id="reelAudioPickerModal" class="modal" style="z-index:49" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+    <b>Select Song / Original Audio</b>
+    <button class="h-btn" onclick="$('reelAudioPickerModal').classList.remove('show')">✕</button>
+  </div>
+  <input id="reelAudioSearchInp" class="field" placeholder="Search songs or creators..." oninput="renderReelSoundLibraryList(this.value)">
+  <div id="reelSoundLibraryList" style="max-height:46vh;overflow-y:auto"></div>
+</div></div>
+
+<div id="createMenuModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="background:#1c1c1c">
+  <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 14px"></div>
+  <div style="text-align:center;font-weight:700;font-size:16px;margin-bottom:16px">Create</div>
+  <div class="ig-mlist">
+    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');go('create')">
+      <span style="font-size:22px">⊞</span>
+      <div><b>Post</b><div class="small muted">Share a photo or thought to your feed</div></div>
+    </div>
+    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');openCreateStory()">
+      <span style="font-size:22px">📸</span>
+      <div><b>Story</b><div class="small muted">Share a photo or text that disappears in 24 hours</div></div>
+    </div>
+    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');openCreateReel()">
+      <span style="font-size:22px">▶</span>
+      <div><b>Reel</b><div class="small muted">Share a short video (up to 30s, 20MB)</div></div>
+    </div>
+    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');openLiveModal()">
+      <span style="font-size:22px">🔴</span>
+      <div><b>Live</b><div class="small muted">Go live with your followers in real-time</div></div>
+    </div>
+  </div>
+</div></div>
+
+<div id="createReelModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <b>New Reel</b>
+  <input type="file" id="reelMediaInput" accept="video/*,image/*" class="hidden" onchange="handleReelMediaSelect(event)">
+  <input type="file" id="reelCustomAudioFile" accept="audio/*" class="hidden" onchange="handleReelAudioFileSelect(event)">
+  <button type="button" class="btn2" style="width:100%;margin:12px 0 8px" onclick="$('reelMediaInput').click()">🎬 Choose Video (up to 30s / 20MB) or Photo</button>
+  <div id="reelMediaStatus" class="small muted" style="margin-bottom:8px">Max duration: 30 seconds • Max size: 20 MB.</div>
+  <div style="display:flex;gap:8px;margin-bottom:8px">
+    <button type="button" class="btn2" style="flex:1" onclick="openReelSoundLibraryPicker()">🎵 Choose Library Song</button>
+    <button type="button" class="btn2" style="flex:1" onclick="$('reelCustomAudioFile').click()">🎙️ Upload My Song</button>
+  </div>
+  <div id="reelPickedAudioBadge" class="small" style="color:#4da6ff;margin-bottom:8px;font-weight:600">Using: Original Audio</div>
+  <input id="reelCaptionInput" class="field" maxlength="200" placeholder="Write a reel caption...">
+  <input id="reelAudioInput" class="field" maxlength="60" placeholder="🎵 Song / Original Audio title..." oninput="syncManualReelAudioTitle(this.value)">
+  <button id="publishReelBtn" class="btn" onclick="publishReel()">Share Reel</button>
+</div></div>
+
+<div id="commentModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Comments</div><div id="commentList" style="margin:12px 0;max-height:45vh;overflow:auto"></div><div style="display:flex;gap:8px"><input id="commentText" class="field" style="margin:0;flex:1" maxlength="300" placeholder="Add a comment..." onkeydown="if(event.key==='Enter')sendComment()"><button id="sendCommentBtn" style="background:none;border:0;color:var(--blue);font-weight:700" onclick="sendComment()">Post</button></div></div></div>
+
+<div id="editProfileModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b>Edit profile</b><button id="saveProfileBtn" style="background:none;border:0;color:var(--blue);font-weight:700" onclick="saveProfile()">Done</button></div>
+  <input type="file" id="avatarInput" accept="image/*" class="hidden" onchange="handleAvatarSelect(event)">
+  <button type="button" class="btn2" style="width:100%;margin-bottom:12px;color:var(--blue)" onclick="$('avatarInput').click()">Change profile photo</button>
+  <span class="small muted">Name</span><input id="editNameInput" class="field" maxlength="30" placeholder="Name">
+  <span class="small muted">Username</span><input id="editUsernameInput" class="field" maxlength="30" placeholder="Username">
+  <span class="small muted">Bio</span><textarea id="editBioInput" class="field" maxlength="150" placeholder="Bio"></textarea>
+  <span class="small muted">Website / Link</span><input id="editLinkInput" class="field" maxlength="80" placeholder="https://...">
+</div></div>
+
+<div id="createStoryModal" class="story-gallery-modal">
+  <div class="sg-top">
+    <button class="h-btn" style="color:#fff" onclick="closeStoryGallery()">✕</button>
+    <b style="font-size:15px">Add to story</b>
+    <button class="se-tool-btn" onclick="openTextOnlyStoryEditor()">Aa Text</button>
+  </div>
+  <input type="file" id="storyMediaInput" accept="image/*,video/*" class="hidden" onchange="handleStoryMediaSelect(event)">
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;gap:14px">
+    <div style="width:74px;height:74px;border-radius:50%;background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af);display:grid;place-items:center;font-size:32px">📱</div>
+    <b style="font-size:18px">Select Photo or Video from Device Gallery</b>
+    <p class="small" style="color:#aaa;max-width:290px;margin:0">Allow access to your device Photos & Videos to choose any photo or video directly for your story.</p>
+    <button class="se-share-btn" style="padding:12px 24px;font-size:14px" onclick="$('storyMediaInput').click()">📁 Open Device Gallery</button>
+  </div>
+</div>
+
+<div id="storyEditorModal" class="story-editor-screen">
+  <div class="se-canvas-wrap" onclick="closeStoryEditorSubPanels()">
+    <div id="seMediaBox" style="width:100%;height:100%;display:grid;place-items:center"></div>
+    <div id="seTextOverlay" class="se-text-overlay hidden"></div>
+    <div id="seMusicOverlay" class="se-sticker-badge se-music-pill hidden" onclick="event.stopPropagation();toggleStoryEditorPanel('music')">🎵 <span id="seMusicLabel">Song</span></div>
+    <div id="seMentionOverlay" class="se-sticker-badge se-mention-pill hidden" onclick="event.stopPropagation();toggleStoryEditorPanel('mention')">@<span id="seMentionLabel">username</span></div>
+    <div id="seAiLabelBadge" class="se-sticker-badge se-ai-label hidden">✨ AI label</div>
+
+    <div class="se-top-bar" onclick="event.stopPropagation()">
+      <button class="se-tool-btn" onclick="backToStoryGallery()">←</button>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('text')">Aa</button>
+        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('sticker')">😊 Stickers</button>
+        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('music')">🎵 Music</button>
+        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('filter')">✨ Filters</button>
+        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('more')">••• More</button>
+      </div>
+    </div>
+
+    <div id="sePanelText" class="se-panel-box hidden" onclick="event.stopPropagation()">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <b>Add Text</b>
+        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('text')">Done</button>
+      </div>
+      <input id="storyTextInput" class="field" maxlength="140" placeholder="Type something on your story..." oninput="syncStoryTextOverlay()">
+    </div>
+
+    <div id="sePanelSticker" class="se-panel-box hidden" onclick="event.stopPropagation()">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <b>Stickers & Mention</b>
+        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('sticker')">Done</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button class="se-tool-btn" onclick="insertStorySticker('📍 Jaipur, India')">📍 Location</button>
+        <button class="se-tool-btn" onclick="insertStorySticker('🔥 Trending')">🔥 Vibes</button>
+        <button class="se-tool-btn" onclick="insertStorySticker('❤️ Love')">❤️ Love</button>
+        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('mention')">@ Mention</button>
+        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('music')">🎵 Music</button>
+      </div>
+    </div>
+
+    <div id="sePanelMention" class="se-panel-box hidden" onclick="event.stopPropagation()">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <b>Mention Someone (@)</b>
+        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('mention')">Done</button>
+      </div>
+      <input id="storyMentionInput" class="field" maxlength="40" placeholder="Type @username or name..." oninput="searchStoryMentionUsers(this.value)">
+      <div id="storyMentionResults" style="max-height:130px;overflow-y:auto"></div>
+    </div>
+
+    <div id="sePanelMusic" class="se-panel-box hidden" onclick="event.stopPropagation()">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <b>Choose Music</b>
+        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('music')">Done</button>
+      </div>
+      <div id="storyMusicList"></div>
+      <input id="storyCustomMusicInput" class="field" style="margin-top:8px" maxlength="60" placeholder="Or type custom song / artist..." oninput="setCustomStoryMusic(this.value)">
+    </div>
+
+    <div id="sePanelMore" class="se-panel-box hidden" onclick="event.stopPropagation()">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <b>More Options</b>
+        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('more')">Done</button>
+      </div>
+      <div class="ig-mitem" style="border-radius:10px;background:#242424;margin-bottom:6px;cursor:pointer" onclick="toggleStoryAiLabel()">
+        <span>✨</span>
+        <div class="grow"><b>Label AI</b><div class="small muted">Add "AI label" tag to story</div></div>
+        <span id="seAiLabelStatus" style="font-weight:700;color:#4da6ff">OFF</span>
+      </div>
+    </div>
+
+    <div id="seFilterStrip" class="se-filter-strip" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <div class="se-bottom-bar">
+    <button class="se-tool-btn" onclick="openHighlightCreator(buildCurrentStoryDraft())">⭐ Highlight</button>
+    <button id="seAudienceBtn" type="button" class="se-tool-btn" onclick="toggleStoryAudienceMode()">🌍 Followers</button>
+    <button id="publishStoryBtn" class="se-share-btn" onclick="publishStory()">Your story →</button>
+  </div>
+</div>
+
+<div id="postModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="padding:8px 0"><div id="singlePostContainer"></div></div></div>
+<div id="blockedModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><b>Blocked accounts</b><div id="blockedList" style="margin-top:10px"></div></div></div>
+
+<div id="storyViewer" class="story-full">
+  <div class="story-stage">
+    <div class="story-top-overlay">
+      <div id="storyProgRow" class="story-prog-row"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div id="svAvatar" class="avatar story-viewer-av">Q</div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <b id="svName" style="color:#fff!important;font-size:14px;text-shadow:0 1px 4px rgba(0,0,0,0.8)">User</b>
+            <span id="svTime" style="color:rgba(255,255,255,0.8)!important;font-size:12px;text-shadow:0 1px 4px rgba(0,0,0,0.8)"></span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px">
+          <button id="svThreeDotBtn" class="h-btn" style="color:#fff!important;font-size:22px;padding:2px 6px;text-shadow:0 1px 4px rgba(0,0,0,0.8)" onclick="openStoryMore()" title="More">⋮</button>
+          <button class="h-btn" style="color:#fff!important;font-size:20px;padding:2px 6px;text-shadow:0 1px 4px rgba(0,0,0,0.8)" onclick="closeStoryViewer()" title="Close">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="svMedia" class="story-media" onclick="nextStory()"></div>
+
+    <div class="story-bottom-overlay">
+      <div id="svCaption" style="text-align:center;font-weight:600;padding:6px 10px;color:#fff!important;text-shadow:0 1px 6px rgba(0,0,0,0.9)"></div>
+      <div id="svReplyBar" class="story-reply-bar">
+        <input id="storyReplyInput" class="story-reply-input" maxlength="200" placeholder="Send message...">
+        <button style="background:none;border:0;color:#fff!important;font-weight:700;padding:8px" onclick="sendStoryReply()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="svOwnerActions" class="story-owner-bar hidden">
+    <button class="story-owner-btn" onclick="openStoryActivity()">
+      <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span id="svActivityLabel">Activity</span>
+    </button>
+    <button class="story-owner-btn" onclick="openStoryShare()">
+      <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+      <span>Share to</span>
+    </button>
+    <button class="story-owner-btn" onclick="shareStoryWhatsApp()">
+      <svg viewBox="0 0 32 32" style="width:22px;height:22px;fill:#25D366;stroke:none"><path d="M16.004 3.2c-7.06 0-12.8 5.74-12.8 12.8 0 2.256.59 4.46 1.71 6.404L3.09 28.8l6.564-1.722a12.74 12.74 0 0 0 6.35 1.722h.006c7.058 0 12.796-5.74 12.796-12.8 0-3.42-1.332-6.636-3.75-9.054A12.716 12.716 0 0 0 16.004 3.2zm0 23.436h-.004a10.61 10.61 0 0 1-5.41-1.482l-.388-.23-3.896 1.022 1.04-3.798-.252-.402a10.59 10.59 0 0 1-1.626-5.646c0-5.864 4.772-10.636 10.64-10.636 2.84 0 5.51 1.108 7.518 3.118a10.568 10.568 0 0 1 3.116 7.522c0 5.866-4.774 10.632-10.634 10.632zm5.834-7.966c-.32-.16-1.892-.934-2.186-1.04-.292-.106-.506-.16-.72.16-.212.32-.826 1.04-1.012 1.254-.186.212-.374.24-.694.08-.32-.16-1.35-.498-2.572-1.588-.95-.848-1.592-1.896-1.778-2.216-.186-.32-.02-.494.14-.652.144-.144.32-.374.48-.56.16-.186.212-.32.32-.534.106-.212.054-.4-.026-.56-.08-.16-.72-1.734-.986-2.374-.26-.624-.524-.54-.72-.55l-.614-.01c-.212 0-.56.08-.852.4-.294.32-1.12 1.094-1.12 2.668 0 1.574 1.146 3.094 1.306 3.308.16.212 2.256 3.444 5.466 4.83.764.33 1.36.526 1.824.674.766.244 1.464.21 2.016.126.614-.092 1.892-.774 2.158-1.52.266-.748.266-1.388.186-1.52-.08-.134-.292-.214-.612-.374z"/></svg>
+      <span>WhatsApp</span>
+    </button>
+    <button class="story-owner-btn" onclick="openStoryHighlight()">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5c1.1-1.3 3.2-1.2 4.2.1 1 1.3.7 3.2-.6 4.4L12 16.5 8.4 13c-1.3-1.2-1.6-3.1-.6-4.4 1-1.3 3.1-1.4 4.2-.1z"/></svg>
+      <span>Highlight</span>
+    </button>
+    <button class="story-owner-btn" onclick="openStoryMore()">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="#fff"/><circle cx="12" cy="12" r="1.5" fill="#fff"/><circle cx="12" cy="19" r="1.5" fill="#fff"/></svg>
+      <span>More</span>
+    </button>
+  </div>
+</div>
+
+<div id="storyActivityModal" class="modal" style="z-index:45" onclick="if(event.target===this)closeStorySubModal('storyActivityModal')">
+  <div class="sheet">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <b id="storyViewersCountTitle">👁 0 Viewers</b>
+      <button class="h-btn" onclick="closeStorySubModal('storyActivityModal')">✕</button>
+    </div>
+    <div id="storyViewersList" style="max-height:50vh;overflow:auto"></div>
+  </div>
+</div>
+
+<div id="storyShareModal" class="modal" style="z-index:45" onclick="if(event.target===this)closeStorySubModal('storyShareModal')">
+  <div class="sheet">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <b>Share Story</b>
+      <button class="h-btn" onclick="closeStorySubModal('storyShareModal')">✕</button>
+    </div>
+    <div class="ig-sheet-top">
+      <button class="ig-qcard" onclick="shareStoryWhatsApp()">
+        <span class="ico" style="display:grid;place-items:center"><svg viewBox="0 0 32 32" style="width:26px;height:26px;fill:#25D366"><path d="M16.004 3.2c-7.06 0-12.8 5.74-12.8 12.8 0 2.256.59 4.46 1.71 6.404L3.09 28.8l6.564-1.722a12.74 12.74 0 0 0 6.35 1.722h.006c7.058 0 12.796-5.74 12.796-12.8 0-3.42-1.332-6.636-3.75-9.054A12.716 12.716 0 0 0 16.004 3.2zm0 23.436h-.004a10.61 10.61 0 0 1-5.41-1.482l-.388-.23-3.896 1.022 1.04-3.798-.252-.402a10.59 10.59 0 0 1-1.626-5.646c0-5.864 4.772-10.636 10.64-10.636 2.84 0 5.51 1.108 7.518 3.118a10.568 10.568 0 0 1 3.116 7.522c0 5.866-4.774 10.632-10.634 10.632zm5.834-7.966c-.32-.16-1.892-.934-2.186-1.04-.292-.106-.506-.16-.72.16-.212.32-.826 1.04-1.012 1.254-.186.212-.374.24-.694.08-.32-.16-1.35-.498-2.572-1.588-.95-.848-1.592-1.896-1.778-2.216-.186-.32-.02-.494.14-.652.144-.144.32-.374.48-.56.16-.186.212-.32.32-.534.106-.212.054-.4-.026-.56-.08-.16-.72-1.734-.986-2.374-.26-.624-.524-.54-.72-.55l-.614-.01c-.212 0-.56.08-.852.4-.294.32-1.12 1.094-1.12 2.668 0 1.574 1.146 3.094 1.306 3.308.16.212 2.256 3.444 5.466 4.83.764.33 1.36.526 1.824.674.766.244 1.464.21 2.016.126.614-.092 1.892-.774 2.158-1.52.266-.748.266-1.388.186-1.52-.08-.134-.292-.214-.612-.374z"/></svg></span><span>WhatsApp</span>
+      </button>
+      <button class="ig-qcard" onclick="copyStoryLink()">
+        <span class="ico">🔗</span><span>Copy link</span>
+      </button>
+      <button class="ig-qcard" onclick="nativeShareStory()">
+        <span class="ico">↗️</span><span>Share via...</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="storyMoreModal" class="modal" style="z-index:45" onclick="if(event.target===this)closeStorySubModal('storyMoreModal')">
+  <div class="sheet">
+    <div id="storyMoreBody"></div>
+  </div>
+</div>
+<script type="module" src="app.js"></script>
+<script src="quickgram-features.js"></script>
+<div id="storyUploadToast" class="hidden" style="position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:24px;font-size:13px;font-weight:600;z-index:40;border:1px solid #444;box-shadow:0 4px 12px rgba(0,0,0,0.5)">
+  Adding to story • <span id="storyUploadProg">0%</span>
+</div>
+
+<div id="createHighlightModal" class="modal" style="z-index:46" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="sheet">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <b>New Highlight</b>
+      <button class="h-btn" onclick="$('createHighlightModal').classList.remove('show')">✕</button>
+    </div>
+    <input id="highlightTitleInput" class="field" maxlength="24" placeholder="Highlight name (e.g. Life, Travel)...">
+    <div class="small muted" style="margin-bottom:6px">Select stories to highlight (saved permanently even after 24h):</div>
+    <div id="highlightStoryPicker" class="hl-pick-grid"></div>
+    <button id="saveHighlightBtn" class="btn" onclick="saveStoryHighlight()">Save Highlight</button>
+  </div>
+</div>
+
+<div id="noteModal" class="modal" style="z-index:48" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="sheet">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <b id="noteModalTitle">Your Note</b>
+      <button class="h-btn" onclick="$('noteModal').classList.remove('show')">✕</button>
+    </div>
+    <div id="noteModalBody"></div>
+  </div>
+</div>
+
+<div id="newChatModal" class="modal" style="z-index:48" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="sheet">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <b>New Message / Group Chat</b>
+      <button class="h-btn" onclick="$('newChatModal').classList.remove('show')">✕</button>
+    </div>
+    <input id="groupNameInput" class="field" maxlength="40" placeholder="Group name (leave blank for 1-on-1 chat)...">
+    <div class="small muted" style="margin-bottom:8px">Select 1 friend for direct chat, or 2+ friends for a Group Chat:</div>
+    <div id="newChatFriendsList" style="max-height:42vh;overflow-y:auto;margin-bottom:12px"></div>
+    <button class="btn" onclick="confirmNewChatOrGroup()">Start Chat / Group</button>
+  </div>
+</div>
+
+<div id="chatDetailsModal" class="modal" style="z-index:48" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="sheet">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <b id="cdTitle">Chat Details</b>
+      <button class="h-btn" onclick="$('chatDetailsModal').classList.remove('show')">✕</button>
+    </div>
+    <div id="chatDetailsBody"></div>
+  </div>
+</div>
+
+<div id="incomingCallBanner" class="incoming-call-banner" onclick="if(!event.target.closest('button'))acceptIncomingCall()">
+  <div style="min-width:0">
+    <div id="incCallType" style="font-size:11px;color:#4da6ff;font-weight:800">📹 INCOMING VIDEO CALL</div>
+    <b id="incCallerName" style="font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Friend</b>
+    <div class="xs" style="color:#a8b8d0">Tap Join to answer</div>
+  </div>
+  <div class="inc-call-actions">
+    <button type="button" class="inc-call-btn decline" onclick="event.stopPropagation();declineIncomingCall()">✕ Decline</button>
+    <button type="button" class="inc-call-btn join" onclick="event.stopPropagation();acceptIncomingCall()">📹 Join</button>
+  </div>
+</div>
+
+<div id="callOverlay" class="call-screen">
+  <div class="call-top-info">
+    <div id="callModeBadge" class="call-badge">📹 VIDEO CALL</div>
+    <h2 id="callTitleName" style="margin:0 0 4px;font-size:22px">Calling...</h2>
+    <div id="callStatusText" style="font-size:13px;color:#b8c4d8">Connecting...</div>
+  </div>
+
+  <div class="call-stage">
+    <div id="callParticipantsGrid" class="call-grid"></div>
+  </div>
+
+  <div class="call-controls">
+    <button id="btnCallMic" class="call-ctrl-btn" onclick="toggleCallMic()" title="Mute/Unmute">🎙️</button>
+    <button id="btnCallCam" class="call-ctrl-btn" onclick="toggleCallCam()" title="Camera On/Off">📷</button>
+    <button id="btnCallFlip" class="call-ctrl-btn" onclick="flipCallCamera()" title="Switch Camera">🔄</button>
+    <button id="btnCallSpeaker" class="call-ctrl-btn" onclick="toggleCallSpeaker()" title="Speaker">🔊</button>
+    <button class="call-ctrl-btn end" onclick="endActiveCall()" title="End Call">📵</button>
+  </div>
+</div>
+
+<div id="qgMiniCall" class="qg-mini-call" style="position:fixed;top:0;left:0;right:0;z-index:120;background:#0095f6;color:#fff;display:none;align-items:center;justify-content:space-between;padding:8px 12px;font-size:13px;font-weight:700">
+  <span id="qgMiniCallText">📞 In Call</span>
+  <span>
+    <button type="button" style="background:#fff;color:#0095f6;border:0;border-radius:16px;padding:6px 14px;font-weight:800;cursor:pointer" onclick="document.getElementById('qgMiniCall').style.display='none';document.getElementById('qgMiniCall').classList.remove('show');document.getElementById('callOverlay').classList.add('show')">Back to Call</button>
+    <button type="button" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:16px;padding:6px 12px;font-weight:700;cursor:pointer" onclick="document.getElementById('qgMiniCall').style.display='none';document.getElementById('qgMiniCall').classList.remove('show');if(window.endActiveCall)endActiveCall()">End</button>
+  </span>
+</div>
+<script>
+(function(){
+  const m = document.getElementById('qgMiniCall');
+  if (!m) return;
+  const obs = new MutationObserver(() => {
+    m.style.display = m.classList.contains('show') ? 'flex' : 'none';
+  });
+  obs.observe(m, { attributes: true, attributeFilter: ['class'] });
+})();
+</script>
+
+<script>
+window.openCreateAccountModal = window.openCreateAccountModal || function() {
+  var m = document.getElementById('createAccountModal');
+  if (m) { m.classList.remove('hidden'); m.style.setProperty('display', 'flex', 'important'); }
+  var msg = document.getElementById('modalAuthMsg');
+  if (msg) msg.textContent = '';
+};
+window.closeCreateAccountModal = window.closeCreateAccountModal || function() {
+  var m = document.getElementById('createAccountModal');
+  if (m) { m.classList.add('hidden'); m.style.setProperty('display', 'none', 'important'); }
+};
+window.addEventListener('error', function(ev) {
+  var msg = document.getElementById('authMsg');
+  if (msg && !msg.textContent && ev && ev.message) {
+    msg.textContent = 'App error: ' + ev.message;
+  }
+});
+</script>
+</body></html>
