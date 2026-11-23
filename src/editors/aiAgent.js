@@ -1,5 +1,6 @@
 import { getExtension } from '../utils/fileTypes.js';
 
+const NL = String.fromCharCode(10);
 const STORAGE_KEY_API = 'omnifile_ai_gemini_key';
 const STORAGE_KEY_MODEL = 'omnifile_ai_gemini_model';
 
@@ -64,37 +65,59 @@ function getExtForLang(lang) {
   return map[lang] || 'txt';
 }
 
-// Built-in smart multi-language code synthesis & refactoring engine (works offline without API key)
+function splitLines(text) {
+  return String(text || '').replace(/\r\n/g, NL).split(NL);
+}
+
 function runOfflineAgent({ prompt, action, lang, currentCode, filename }) {
-  const p = (prompt || '').toLowerCase();
   const cleanPrompt = (prompt || 'Sample Implementation').trim();
+  const safeJsStr = cleanPrompt.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const safeJavaStr = cleanPrompt.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const safeSqlStr = cleanPrompt.replace(/'/g, "''");
 
   if (action === 'explain') {
-    const lines = (currentCode || '').split(/\r?\n/);
-    const funcs = lines.filter((l) => /\b(function|def|void|int|String|fun|class|interface)\b/.test(l)).slice(0, 8);
+    const lines = splitLines(currentCode);
+    const declRegex = /\b(function|def|void|int|String|fun|class|interface)\b/;
+    const funcs = lines
+      .filter((l) => declRegex.test(l))
+      .slice(0, 8)
+      .map((f) => '• ' + f.trim())
+      .join(NL);
+
+    const summary =
+      'File ' +
+      filename +
+      ' (' +
+      lang.toUpperCase() +
+      ') has ' +
+      lines.length +
+      ' lines.' +
+      (funcs ? NL + 'Key declarations:' + NL + funcs : '');
+
     return {
-      explanation: `File **${filename}** (${lang.toUpperCase()}) has **${lines.length} lines**.` +
-        (funcs.length ? `\nKey declarations found:\n${funcs.map((f) => '• ' + f.trim()).join('\n')}` : ''),
+      explanation: summary,
       code: '',
       suggestedExt: getExtForLang(lang)
     };
   }
 
   if (action === 'comment' && currentCode.trim()) {
-    const commentPrefix = ['python', 'bash'].includes(lang) ? '# ' : lang === 'sql' ? '-- ' : '// ';
-    const commented = currentCode
-      .split(/\r?\n/)
+    const prefix = ['python', 'bash'].includes(lang) ? '# ' : lang === 'sql' ? '-- ' : '// ';
+    const declStart = /^(public|private|protected|function|def|class|fun|SELECT|CREATE)\b/;
+    const commented = splitLines(currentCode)
       .map((line) => {
         const trimmed = line.trim();
-        if (/^(public|private|protected|function|def|class|fun|SELECT|CREATE)\b/.test(trimmed)) {
-          const indent = line.match(/^\s*/)[0];
-          return `${indent}${commentPrefix}TODO/Note: ${trimmed.slice(0, 48)}\n${line}`;
+        if (declStart.test(trimmed)) {
+          const indentMatch = line.match(/^\s*/);
+          const indent = indentMatch ? indentMatch[0] : '';
+          return indent + prefix + 'Note: ' + trimmed.slice(0, 48) + NL + line;
         }
         return line;
       })
-      .join('\n');
+      .join(NL);
+
     return {
-      explanation: `Added structured inline documentation comments to your ${lang.toUpperCase()} code.`,
+      explanation: 'Added structured comments to your ' + lang.toUpperCase() + ' code.',
       code: commented,
       suggestedExt: getExtForLang(lang)
     };
@@ -102,17 +125,20 @@ function runOfflineAgent({ prompt, action, lang, currentCode, filename }) {
 
   if (action === 'fix' && currentCode.trim()) {
     let fixed = currentCode;
-    // Basic bracket/quote balance check & cleanup
     const openBraces = (fixed.match(/\{/g) || []).length;
     const closeBraces = (fixed.match(/\}/g) || []).length;
     if (openBraces > closeBraces) {
-      fixed += '\n' + '}'.repeat(openBraces - closeBraces);
+      fixed = fixed + NL + '}'.repeat(openBraces - closeBraces);
     }
     const openParens = (fixed.match(/\(/g) || []).length;
     const closeParens = (fixed.match(/\)/g) || []).length;
-    let note = `Checked syntax structure for ${lang.toUpperCase()}.`;
-    if (openBraces !== closeBraces) note += ` Auto-closed ${openBraces - closeBraces} missing '}' brace(s).`;
-    if (openParens !== closeParens) note += ` Warning: unmatched parentheses (${openParens} '(' vs ${closeParens} ')').`;
+    let note = 'Checked syntax structure for ' + lang.toUpperCase() + '.';
+    if (openBraces !== closeBraces) {
+      note += ' Auto-closed ' + (openBraces - closeBraces) + ' missing } brace(s).';
+    }
+    if (openParens !== closeParens) {
+      note += ' Check parentheses count (' + openParens + ' open vs ' + closeParens + ' close).';
+    }
     return {
       explanation: note,
       code: fixed,
@@ -120,268 +146,263 @@ function runOfflineAgent({ prompt, action, lang, currentCode, filename }) {
     };
   }
 
-  // Generate clean, ready-to-run boilerplate or feature code in the chosen language
-  const generators = {
-    html: () => `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${cleanPrompt}</title>
-  <style>
-    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
-    body { margin: 0; padding: 20px; background: #0f172a; color: #f8fafc; display: grid; place-items: center; min-height: 100vh; }
-    .card { width: 100%; max-width: 420px; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 20px; }
-    button { background: #3b82f6; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; width: 100%; margin-top: 12px; }
-    input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; margin-top: 8px; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h2>${cleanPrompt}</h2>
-    <input id="userInput" type="text" placeholder="Enter value..." />
-    <button onclick="runAction()">Run</button>
-    <p id="output"></p>
-  </div>
-  <script>
-    function runAction() {
-      const val = document.getElementById('userInput').value || 'OmniFile Studio';
-      document.getElementById('output').textContent = 'Result: ' + val;
-    }
-  </script>
-</body>
-</html>`,
-    css: () => `/* Generated CSS for: ${cleanPrompt} */
-:root {
-  --bg: #0f172a;
-  --card: #1e293b;
-  --accent: #3b82f6;
-  --text: #f8fafc;
-}
+  let generatedCode = '';
+  switch (lang) {
+    case 'html':
+      generatedCode = [
+        '<!DOCTYPE html>',
+        '<html lang="en">',
+        '<head>',
+        '  <meta charset="UTF-8" />',
+        '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />',
+        '  <title>' + cleanPrompt + '</title>',
+        '  <style>',
+        '    body { font-family: system-ui, sans-serif; padding: 20px; background: #0f172a; color: #f8fafc; }',
+        '    .card { max-width: 420px; margin: 0 auto; background: #1e293b; padding: 18px; border-radius: 12px; }',
+        '    button { background: #3b82f6; color: #fff; border: 0; padding: 10px 14px; border-radius: 8px; cursor: pointer; }',
+        '  </style>',
+        '</head>',
+        '<body>',
+        '  <div class="card">',
+        '    <h2>' + cleanPrompt + '</h2>',
+        '    <button onclick="runDemo()">Run</button>',
+        '    <p id="out"></p>',
+        '  </div>',
+        '  <script>',
+        '    function runDemo() {',
+        '      document.getElementById("out").textContent = "Ready: ' + safeJavaStr + '";',
+        '    }',
+        '  </script>',
+        '</body>',
+        '</html>'
+      ].join(NL);
+      break;
 
-.container {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  background: var(--bg);
-  color: var(--text);
-}
+    case 'css':
+      generatedCode = [
+        '/* Styles for: ' + cleanPrompt + ' */',
+        '.container {',
+        '  display: flex;',
+        '  flex-direction: column;',
+        '  gap: 12px;',
+        '  padding: 16px;',
+        '}',
+        '.btn-primary {',
+        '  background: #3b82f6;',
+        '  color: #ffffff;',
+        '  border: none;',
+        '  border-radius: 8px;',
+        '  padding: 10px 16px;',
+        '}'
+      ].join(NL);
+      break;
 
-.btn-primary {
-  background: var(--accent);
-  color: #ffffff;
-  border: none;
-  border-radius: 8px;
-  padding: 10px 16px;
-  font-weight: 600;
-  cursor: pointer;
-}`,
-    javascript: () => `// Generated JavaScript for: ${cleanPrompt}
-async function executeTask(input) {
-  try {
-    const items = Array.isArray(input) ? input : [input];
-    return items.map((item, index) => ({
-      id: index + 1,
-      value: item,
-      timestamp: new Date().toISOString()
-    }));
-  } catch (error) {
-    console.error('Execution error:', error);
-    throw error;
+    case 'python':
+      generatedCode = [
+        '# Generated Python for: ' + cleanPrompt,
+        'def run_task(items):',
+        '    return [item.strip() for item in items if item and item.strip()]',
+        '',
+        'if __name__ == "__main__":',
+        '    output = run_task(["' + safeJavaStr + '"])',
+        '    print("Result:", output)'
+      ].join(NL);
+      break;
+
+    case 'java':
+      generatedCode = [
+        '// Generated Java for: ' + cleanPrompt,
+        'package com.omnifile.generated;',
+        '',
+        'public class Main {',
+        '    public static String process(String input) {',
+        '        return input == null ? "" : input.trim();',
+        '    }',
+        '',
+        '    public static void main(String[] args) {',
+        '        System.out.println(process("' + safeJavaStr + '"));',
+        '    }',
+        '}'
+      ].join(NL);
+      break;
+
+    case 'kotlin':
+      generatedCode = [
+        '// Generated Kotlin for: ' + cleanPrompt,
+        'package com.omnifile.generated',
+        '',
+        'fun process(input: String): String = input.trim()',
+        '',
+        'fun main() {',
+        '    println(process("' + safeJavaStr + '"))',
+        '}'
+      ].join(NL);
+      break;
+
+    case 'cpp':
+      generatedCode = [
+        '// Generated C++ for: ' + cleanPrompt,
+        '#include <iostream>',
+        '#include <string>',
+        '',
+        'int main() {',
+        '    std::string task = "' + safeJavaStr + '";',
+        '    std::cout << task << std::endl;',
+        '    return 0;',
+        '}'
+      ].join(NL);
+      break;
+
+    case 'c':
+      generatedCode = [
+        '/* Generated C for: ' + cleanPrompt + ' */',
+        '#include <stdio.h>',
+        '',
+        'int main(void) {',
+        '    printf("' + safeJavaStr + '\\n");',
+        '    return 0;',
+        '}'
+      ].join(NL);
+      break;
+
+    case 'sql':
+      generatedCode = [
+        '-- Generated SQL for: ' + cleanPrompt,
+        'CREATE TABLE IF NOT EXISTS items (',
+        '  id INTEGER PRIMARY KEY AUTOINCREMENT,',
+        '  title TEXT NOT NULL,',
+        '  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP',
+        ');',
+        "INSERT INTO items (title) VALUES ('" + safeSqlStr + "');",
+        'SELECT * FROM items ORDER BY id DESC;'
+      ].join(NL);
+      break;
+
+    case 'json':
+      generatedCode = JSON.stringify(
+        {
+          task: cleanPrompt,
+          status: 'ready',
+          version: '1.0.0'
+        },
+        null,
+        2
+      );
+      break;
+
+    case 'markdown':
+      generatedCode = [
+        '# ' + cleanPrompt,
+        '',
+        'Generated with **OmniFile AI Coding Agent**.',
+        '',
+        '- Step 1: Review code',
+        '- Step 2: Edit & save'
+      ].join(NL);
+      break;
+
+    case 'typescript':
+      generatedCode = [
+        '// Generated TypeScript for: ' + cleanPrompt,
+        'export function runTask(input: string): string {',
+        '  return input.trim();',
+        '}',
+        '',
+        "console.log(runTask('" + safeJsStr + "'));"
+      ].join(NL);
+      break;
+
+    default:
+      generatedCode = [
+        '// Generated JavaScript for: ' + cleanPrompt,
+        'function runTask(input) {',
+        '  return String(input || "").trim();',
+        '}',
+        '',
+        "console.log(runTask('" + safeJsStr + "'));"
+      ].join(NL);
+      break;
   }
-}
 
-executeTask('${cleanPrompt.replace(/'/g, "\'")}').then(console.log);`,
-    typescript: () => `// Generated TypeScript for: ${cleanPrompt}
-export interface TaskResult<T> {
-  id: number;
-  data: T;
-  createdAt: string;
-}
-
-export function processItems<T>(items: T[]): TaskResult<T>[] {
-  return items.map((data, idx) => ({
-    id: idx + 1,
-    data,
-    createdAt: new Date().toISOString()
-  }));
-}
-
-console.log(processItems(['${cleanPrompt.replace(/'/g, "\'")}']));`,
-    python: () => `# Generated Python for: ${cleanPrompt}
-from dataclasses import dataclass
-from typing import List
-
-
-@dataclass
-class Item:
-    id: int
-    name: str
-    active: bool = True
-
-
-def process_items(names: List[str]) -> List[Item]:
-    return [Item(id=i + 1, name=name) for i, name in enumerate(names)]
-
-
-if __name__ == "__main__":
-    results = process_items(["${cleanPrompt.replace(/"/g, '\"')}"])
-    for r in results:
-        print(r)`,
-    java: () => `// Generated Java for: ${cleanPrompt}
-package com.omnifile.generated;
-
-import java.util.ArrayList;
-import java.util.List;
-
-public class Solution {
-    public static List<String> process(List<String> items) {
-        List<String> result = new ArrayList<>();
-        for (String item : items) {
-            if (item != null && !item.isBlank()) {
-                result.add(item.trim());
-            }
-        }
-        return result;
-    }
-
-    public static void main(String[] args) {
-        List<String> sample = List.of("${cleanPrompt.replace(/"/g, '\"')}");
-        System.out.println("Output: " + process(sample));
-    }
-}`,
-    kotlin: () => `// Generated Kotlin for: ${cleanPrompt}
-package com.omnifile.generated
-
-data class TaskItem(val id: Int, val title: String, val done: Boolean = false)
-
-fun processTasks(titles: List<String>): List<TaskItem> =
-    titles.mapIndexed { index, title -> TaskItem(index + 1, title.trim()) }
-
-fun main() {
-    val tasks = processTasks(listOf("${cleanPrompt.replace(/"/g, '\"')}"))
-    tasks.forEach { println(it) }
-}`,
-    cpp: () => `// Generated C++ for: ${cleanPrompt}
-#include <iostream>
-#include <vector>
-#include <string>
-
-int main() {
-    std::vector<std::string> items = {"${cleanPrompt.replace(/"/g, '\"')}"};
-    for (size_t i = 0; i < items.size(); ++i) {
-        std::cout << (i + 1) << ": " << items[i] << std::endl;
-    }
-    return 0;
-}`,
-    c: () => `/* Generated C for: ${cleanPrompt} */
-#include <stdio.h>
-
-int main(void) {
-    printf("Task: %s\n", "${cleanPrompt.replace(/"/g, '\"')}");
-    return 0;
-}`,
-    sql: () => `-- Generated SQL for: ${cleanPrompt}
-CREATE TABLE IF NOT EXISTS records (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
-    status TEXT DEFAULT 'active',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-INSERT INTO records (title, status) VALUES ('${cleanPrompt.replace(/'/g, "''")}', 'active');
-SELECT * FROM records ORDER BY id DESC;`,
-    json: () => JSON.stringify(
-      {
-        task: cleanPrompt,
-        status: 'ready',
-        version: '1.0.0',
-        items: [{ id: 1, label: cleanPrompt }]
-      },
-      null,
-      2
-    ),
-    markdown: () => `# ${cleanPrompt}
-
-## Overview
-Generated by **OmniFile AI Coding Agent**.
-
-- Step 1: Review structure
-- Step 2: Customize parameters
-- Step 3: Save & export`
-  };
-
-  const code = (generators[lang] || generators.javascript)();
   return {
-    explanation: `Generated **${lang.toUpperCase()}** code for: _"${cleanPrompt}"_. (Tip: Add your Gemini API key in ⚙️ settings above for custom full-context AI generation.)`,
-    code,
+    explanation:
+      'Generated ' +
+      lang.toUpperCase() +
+      ' code for "' +
+      cleanPrompt +
+      '". Add a Gemini API key in settings for custom full-context AI generation.',
+    code: generatedCode,
     suggestedExt: getExtForLang(lang)
   };
 }
 
-// Call Gemini API if user configured an API key, otherwise seamlessly use offline multi-language generator
-export async function askCodingAgent({ prompt, action = 'generate', language = 'auto', currentCode = '', filename = 'untitled.js' }) {
+export async function askCodingAgent({
+  prompt,
+  action = 'generate',
+  language = 'auto',
+  currentCode = '',
+  filename = 'untitled.js'
+}) {
   const lang = detectLangLabel(filename, language);
-  const { apiKey, model } = getSavedAiConfig();
+  const cfg = getSavedAiConfig();
 
-  if (!apiKey) {
+  if (!cfg.apiKey) {
     return runOfflineAgent({ prompt, action, lang, currentCode, filename });
   }
 
-  const actionInstructions = {
-    generate: `Write clean, complete, production-ready ${lang} code for the user's request.`,
-    fix: `Find and fix bugs, syntax issues, or edge cases in the provided ${lang} code and return the corrected full code.`,
-    optimize: `Refactor and optimize the provided ${lang} code for clarity, speed, and best practices.`,
-    comment: `Add clear, helpful comments and docstrings to the provided ${lang} code without breaking logic.`,
-    explain: `Explain what the provided ${lang} code does clearly and concisely in Hindi/English.`
+  const actionMap = {
+    generate: 'Write clean, complete, production-ready ' + lang + ' code for the request.',
+    fix: 'Find and fix bugs or syntax issues in the provided ' + lang + ' code and return full corrected code.',
+    optimize: 'Refactor and optimize the provided ' + lang + ' code for clarity and best practices.',
+    comment: 'Add clear comments to the provided ' + lang + ' code without changing behavior.',
+    explain: 'Explain what the provided ' + lang + ' code does clearly and concisely.'
   };
 
-  const systemPrompt = [
-    'You are OmniFile AI Coding Agent embedded inside an Android mobile code editor.',
-    'You can write, debug, refactor, and explain code in ALL programming languages (Java, Kotlin, Python, JavaScript, TypeScript, HTML, CSS, C, C++, C#, SQL, PHP, Go, Rust, Dart, Swift, Shell, JSON, XML, etc.).',
-    actionInstructions[action] || actionInstructions.generate,
-    'Always put runnable code inside a single fenced markdown code block ```' + lang + ' ... ``` followed by a brief 1-3 line explanation.'
+  const systemText = [
+    'You are OmniFile AI Coding Agent inside an Android code editor.',
+    'You write, debug, refactor, and explain code in all programming languages.',
+    actionMap[action] || actionMap.generate,
+    'Put code inside a single markdown code block using triple backticks and include a short explanation.'
   ].join(' ');
 
-  const userMessage = [
-    `Active File: ${filename} (Target Language: ${lang})`,
-    `User Request: ${prompt || action}`,
-    currentCode ? `Current File Code:
-\`\`\`${lang}
-${currentCode.slice(0, 12000)}
-\`\`\`` : ''
-  ]
-    .filter(Boolean)
-    .join('
+  const parts = [
+    'Active File: ' + filename + ' (Language: ' + lang + ')',
+    'Request: ' + (prompt || action)
+  ];
+  if (currentCode) {
+    parts.push('Current Code:' + NL + currentCode.slice(0, 12000));
+  }
 
-');
+  const url =
+    'https://generativelanguage.googleapis.com/v1beta/models/' +
+    encodeURIComponent(cfg.model) +
+    ':generateContent?key=' +
+    encodeURIComponent(cfg.apiKey);
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const response = await fetch(endpoint, {
+  const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents: [{ role: 'user', parts: [{ text: userMessage }] }],
+      systemInstruction: { parts: [{ text: systemText }] },
+      contents: [{ role: 'user', parts: [{ text: parts.join(NL + NL) }] }],
       generationConfig: { temperature: 0.25 }
     })
   });
 
   if (!response.ok) {
     const errText = await response.text();
-    throw new Error(`Gemini API (${response.status}): ${errText.slice(0, 160)}`);
+    throw new Error('Gemini API (' + response.status + '): ' + errText.slice(0, 160));
   }
 
   const data = await response.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('
-') || '';
+  const candidates = Array.isArray(data && data.candidates) ? data.candidates : [];
+  const firstPart = candidates[0] && candidates[0].content && candidates[0].content.parts;
+  const rawText = Array.isArray(firstPart) ? firstPart.map((p) => p.text || '').join(NL) : '';
 
-  const codeMatch = rawText.match(/```[a-zA-Z0-9_+-]*
-([\s\S]*?)```/);
-  const extractedCode = codeMatch ? codeMatch[1].trim() : '';
-  const explanation = rawText.replace(/```[a-zA-Z0-9_+-]*
-[\s\S]*?```/g, '').trim() || 'Code generated.';
+  const fenceRegex = /```[a-zA-Z0-9_+-]*\n([\s\S]*?)```/;
+  const match = rawText.match(fenceRegex);
+  const extractedCode = match ? match[1].trim() : '';
+  const explanation = rawText.replace(fenceRegex, '').trim() || 'Code generated.';
 
   return {
     explanation,
