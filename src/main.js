@@ -267,6 +267,60 @@ document.getElementById('btn-replace-all').addEventListener('click', () => {
   showToast(`Replaced ${count} occurrence(s)`);
 });
 
+// Copy Full Code / Text to Clipboard
+async function copyTextToClipboard(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {
+      // Fall back to execCommand below
+    }
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.top = '-9999px';
+  ta.style.left = '-9999px';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch (_) {
+    copied = false;
+  }
+  ta.remove();
+  return copied;
+}
+
+const btnCopyCode = document.getElementById('btn-copy-code');
+btnCopyCode.addEventListener('click', async () => {
+  if (activeFile.isBinary) {
+    showToast('Binary PDF cannot be copied as text');
+    return;
+  }
+  const fullText = codeEditor.getValue();
+  if (!fullText) {
+    showToast('Nothing to copy — file is empty');
+    return;
+  }
+  const ok = await copyTextToClipboard(fullText);
+  if (ok) {
+    const orig = btnCopyCode.textContent;
+    btnCopyCode.textContent = '✓ Copied';
+    showToast(`Copied all ${fullText.length} characters to clipboard`);
+    setTimeout(() => {
+      btnCopyCode.textContent = orig;
+    }, 1600);
+  } else {
+    showToast('Failed to copy to clipboard');
+  }
+});
+
 // Word Wrap & Theme
 document.getElementById('btn-wrap').addEventListener('click', () => {
   const wrapped = codeEditor.toggleWrap();
