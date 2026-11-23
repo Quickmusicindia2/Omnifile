@@ -7,6 +7,7 @@ export function detectFileCategory(filename) {
   const ext = getExtension(filename);
   if (ext === 'pdf') return 'pdf';
   if (ext === 'csv' || ext === 'tsv') return 'csv';
+  if (ext === 'java') return 'java';
   if (['html', 'htm', 'svg'].includes(ext)) return 'html';
   if (['md', 'markdown'].includes(ext)) return 'markdown';
   if (['css', 'scss', 'less'].includes(ext)) return 'css';
@@ -17,6 +18,7 @@ export function getAvailableModes(filename) {
   const cat = detectFileCategory(filename);
   if (cat === 'pdf') return ['pdf'];
   if (cat === 'csv') return ['table', 'code'];
+  if (cat === 'java') return ['code', 'java'];
   if (cat === 'html' || cat === 'markdown') return ['code', 'preview'];
   return ['code'];
 }
@@ -67,6 +69,19 @@ console.log(greet('Android 13+'));`;
       return `{\n  "app": "OmniFile Studio",\n  "android": "13+",\n  "dist": true\n}`;
     case 'py':
       return `# Python Script\ndef main():\n    print("Hello from OmniFile Studio")\n\nif __name__ == "__main__":\n    main()`;
+    case 'java':
+      return `// Java Source File
+package com.example.app;
+
+public class Main {
+    public static void main(String[] args) {
+        System.out.println("Hello from OmniFile Java Editor!");
+    }
+
+    public static int add(int a, int b) {
+        return a + b;
+    }
+}`;
     case 'kt':
       return `// Kotlin (Android)
 package com.example.app
