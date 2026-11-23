@@ -93,6 +93,16 @@ export class CodeEditorController {
     return this.view.state.doc.toString();
   }
 
+  insertAtCursor(text) {
+    const sel = this.view.state.selection.main;
+    this.view.dispatch({
+      changes: { from: sel.from, to: sel.to, insert: text },
+      selection: { anchor: sel.from + text.length },
+      scrollIntoView: true
+    });
+    this.view.focus();
+  }
+
   toggleTheme(isDark) {
     this.isDark = isDark;
     this.view.dispatch({
