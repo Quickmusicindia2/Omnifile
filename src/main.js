@@ -16,6 +16,7 @@ import { CsvEditorController } from './editors/csvEditor.js';
 import { PdfEditorController, createBlankPdfBytes } from './editors/pdfEditor.js';
 import { renderPreview } from './editors/previewPane.js';
 import { renderJavaViewer } from './editors/javaViewer.js';
+import { askCodingAgent, getSavedAiConfig, saveAiConfig } from './editors/aiAgent.js';
 
 // State
 let activeFile = {
@@ -372,6 +373,133 @@ document.getElementById('btn-pdf-text-apply').addEventListener('click', async ()
   if (text) {
     await pdfEditor.addTextToCurrentPage({ text, x, y, size, color });
   }
+});
+
+
+// AI Coding Agent Controller
+const aiModal = document.getElementById('modal-ai-agent');
+const aiSettingsBox = document.getElementById('ai-settings-box');
+const aiApiKeyInput = document.getElementById('ai-api-key');
+const aiModelSelect = document.getElementById('ai-model-select');
+const aiLangSelect = document.getElementById('ai-lang-select');
+const aiActionSelect = document.getElementById('ai-action-select');
+const aiPromptInput = document.getElementById('ai-prompt-input');
+const btnAiRun = document.getElementById('btn-ai-run');
+const aiResultBox = document.getElementById('ai-result-box');
+const aiExplanation = document.getElementById('ai-explanation');
+const aiCodeContainer = document.getElementById('ai-code-container');
+const aiCodeOutput = document.getElementById('ai-code-output');
+
+let lastAiGeneratedCode = '';
+let lastAiSuggestedExt = 'txt';
+
+document.getElementById('btn-ai-agent').addEventListener('click', () => {
+  const cfg = getSavedAiConfig();
+  aiApiKeyInput.value = cfg.apiKey;
+  aiModelSelect.value = cfg.model;
+  aiModal.classList.remove('hidden');
+  aiPromptInput.focus();
+});
+
+document.getElementById('btn-ai-close').addEventListener('click', () => {
+  aiModal.classList.add('hidden');
+});
+
+document.getElementById('btn-ai-settings-toggle').addEventListener('click', () => {
+  aiSettingsBox.classList.toggle('hidden');
+});
+
+document.getElementById('btn-ai-save-key').addEventListener('click', () => {
+  saveAiConfig({
+    apiKey: aiApiKeyInput.value,
+    model: aiModelSelect.value
+  });
+  aiSettingsBox.classList.add('hidden');
+  showToast(aiApiKeyInput.value.trim() ? 'Gemini API key saved!' : 'Switched to Offline AI mode');
+});
+
+btnAiRun.addEventListener('click', async () => {
+  const prompt = aiPromptInput.value.trim();
+  const action = aiActionSelect.value;
+  if (!prompt && action === 'generate') {
+    showToast('Please enter what code you want to generate');
+    return;
+  }
+
+  btnAiRun.disabled = true;
+  btnAiRun.textContent = '⏳ Thinking & Writing Code...';
+  try {
+    const res = await askCodingAgent({
+      prompt,
+      action,
+      language: aiLangSelect.value,
+      currentCode: activeFile.isBinary ? '' : codeEditor.getValue(),
+      filename: activeFile.name
+    });
+
+    lastAiGeneratedCode = res.code || '';
+    lastAiSuggestedExt = res.suggestedExt || 'txt';
+
+    aiResultBox.classList.remove('hidden');
+    aiExplanation.textContent = res.explanation || '';
+
+    if (lastAiGeneratedCode) {
+      aiCodeContainer.classList.remove('hidden');
+      aiCodeOutput.textContent = lastAiGeneratedCode;
+    } else {
+      aiCodeContainer.classList.add('hidden');
+    }
+  } catch (err) {
+    showToast(err.message || 'AI Agent error');
+  } finally {
+    btnAiRun.disabled = false;
+    btnAiRun.textContent = 'Generate Code with AI';
+  }
+});
+
+document.getElementById('btn-ai-insert').addEventListener('click', () => {
+  if (!lastAiGeneratedCode) return;
+  if (activeFile.isBinary) {
+    showToast('Cannot insert code into a binary PDF');
+    return;
+  }
+  switchMode('code');
+  codeEditor.insertAtCursor('\n' + lastAiGeneratedCode + '\n');
+  aiModal.classList.add('hidden');
+  showToast('Inserted AI code at cursor');
+});
+
+document.getElementById('btn-ai-replace').addEventListener('click', async () => {
+  if (!lastAiGeneratedCode) return;
+  if (activeFile.isBinary) {
+    showToast('Cannot replace binary PDF with text');
+    return;
+  }
+  switchMode('code');
+  codeEditor.setDocument(lastAiGeneratedCode, activeFile.name);
+  activeFile.content = lastAiGeneratedCode;
+  await saveWorkspaceFile(activeFile);
+  aiModal.classList.add('hidden');
+  showToast(`Replaced ${activeFile.name} with AI code`);
+});
+
+document.getElementById('btn-ai-newfile').addEventListener('click', async () => {
+  if (!lastAiGeneratedCode) return;
+  const newName = `ai_generated_${Date.now().toString().slice(-4)}.${lastAiSuggestedExt}`;
+  await openFileRecord({
+    name: newName,
+    content: lastAiGeneratedCode,
+    isBinary: false
+  });
+  switchMode('code');
+  aiModal.classList.add('hidden');
+  showToast(`Created & opened ${newName}`);
+});
+
+document.getElementById('btn-ai-copy').addEventListener('click', async () => {
+  if (!lastAiGeneratedCode) return;
+  const ok = await copyTextToClipboard(lastAiGeneratedCode);
+  showToast(ok ? 'AI code copied to clipboard' : 'Copy failed');
 });
 
 // Boot app

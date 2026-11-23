@@ -611,3 +611,99 @@ html, body, #app {
 .jv-str { color: #34d399; }
 .jv-comment { color: #94a3b8; font-style: italic; }
 .jv-ann { color: #fbbf24; }
+
+/* AI Coding Agent */
+.pill-btn.ai-btn {
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  border-color: #6366f1;
+  color: #ffffff;
+}
+
+.ai-modal-card {
+  max-width: 500px;
+  max-height: 88vh;
+  overflow-y: auto;
+}
+
+.ai-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ai-sub {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.ai-header-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.ai-settings-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-controls-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ai-run-btn {
+  width: 100%;
+  padding: 9px 12px;
+}
+
+.ai-result-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-explanation {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+
+.ai-code-container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ai-code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-code-output {
+  margin: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: #0b1120;
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre;
+}
