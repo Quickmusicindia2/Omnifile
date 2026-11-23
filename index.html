@@ -260,7 +260,19 @@
               <button id="btn-ai-replace" class="pill-btn sm">↻ Replace File</button>
               <button id="btn-ai-newfile" class="pill-btn sm">📄 New File</button>
               <button id="btn-ai-copy" class="pill-btn sm">📋 Copy</button>
+              <button id="btn-ai-toggle-emu" class="pill-btn sm">📱 Mini Screen</button>
             </div>
+
+            <!-- Mini Live Emulator / Output Screen -->
+            <div id="ai-mini-emulator" class="ai-mini-emulator">
+              <div class="ai-emu-bar">
+                <span class="ai-emu-dot"></span>
+                <span id="ai-emu-title" class="ai-emu-title">Mini Live Screen (Emulator)</span>
+                <button id="btn-ai-emu-refresh" class="icon-btn sm" title="Reload Mini Screen">↻</button>
+              </div>
+              <iframe id="ai-emu-frame" class="ai-emu-frame" sandbox="allow-scripts" title="AI Mini Emulator"></iframe>
+            </div>
+
             <pre id="ai-code-output" class="ai-code-output"></pre>
           </div>
         </div>
