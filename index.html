@@ -45,6 +45,7 @@
       <div class="mode-tabs" id="mode-tabs">
         <button class="mode-tab active" data-mode="code">Code View</button>
         <button class="mode-tab" data-mode="preview">Preview</button>
+        <button class="mode-tab hidden" data-mode="java">Java Viewer</button>
         <button class="mode-tab hidden" data-mode="table">Table Grid</button>
         <button class="mode-tab hidden" data-mode="pdf">PDF Editor</button>
       </div>
@@ -74,6 +75,11 @@
       <!-- Live Preview Container (HTML/CSS/MD/SVG) -->
       <section id="view-preview" class="pane">
         <iframe id="preview-frame" sandbox="allow-scripts allow-same-origin" title="Live Preview"></iframe>
+      </section>
+
+      <!-- Java Structure & Formatted Viewer Container (.java) -->
+      <section id="view-java" class="pane">
+        <div id="java-viewer-wrap" class="java-viewer-wrap"></div>
       </section>
 
       <!-- CSV Table Grid Container -->
@@ -136,6 +142,7 @@
             <option value="csv">CSV Spreadsheet (.csv)</option>
             <option value="json">JSON Data (.json)</option>
             <option value="py">Python Script (.py)</option>
+            <option value="java">Java Source (.java)</option>
             <option value="kt">Kotlin / Android (.kt)</option>
             <option value="md">Markdown (.md)</option>
             <option value="pdf">Blank Editable PDF (.pdf)</option>
