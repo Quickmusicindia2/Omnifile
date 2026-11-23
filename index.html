@@ -34,6 +34,7 @@
       </div>
 
       <div class="topbar-actions">
+        <button id="btn-ai-agent" class="pill-btn ai-btn" title="AI Coding Agent (All Languages)">✨ AI</button>
         <button id="btn-new-file" class="pill-btn" title="New File">+ New</button>
         <button id="btn-open-file" class="pill-btn" title="Open from Device Storage">Open</button>
         <button id="btn-download" class="pill-btn primary" title="Save / Download to Storage">Save</button>
@@ -182,6 +183,86 @@
         <div class="modal-actions">
           <button id="btn-pdf-text-cancel" class="pill-btn">Cancel</button>
           <button id="btn-pdf-text-apply" class="pill-btn primary">Apply to Page</button>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- AI Coding Agent Drawer / Modal -->
+    <div id="modal-ai-agent" class="modal hidden">
+      <div class="modal-card ai-modal-card">
+        <div class="ai-header">
+          <div>
+            <h3>✨ OmniFile AI Coding Agent</h3>
+            <span class="ai-sub">Writes, fixes & explains code in all languages</span>
+          </div>
+          <div class="ai-header-btns">
+            <button id="btn-ai-settings-toggle" class="icon-btn sm" title="API Key Settings">⚙️</button>
+            <button id="btn-ai-close" class="icon-btn sm" title="Close">✕</button>
+          </div>
+        </div>
+
+        <!-- Optional Gemini API Key Config -->
+        <div id="ai-settings-box" class="ai-settings-box hidden">
+          <label>Gemini API Key (Optional — works offline too, add key for full AI)
+            <input id="ai-api-key" type="password" placeholder="AIzaSy..." autocomplete="off" />
+          </label>
+          <div class="row-2">
+            <label>Model
+              <select id="ai-model-select">
+                <option value="gemini-2.5-flash">gemini-2.5-flash (Fast)</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro (Deep Code)</option>
+              </select>
+            </label>
+            <div style="display:flex;align-items:flex-end;">
+              <button id="btn-ai-save-key" class="pill-btn primary" style="width:100%;">Save Key</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Language & Quick Action Controls -->
+        <div class="ai-controls-row">
+          <select id="ai-lang-select" title="Target Programming Language">
+            <option value="auto">Auto (Active File)</option>
+            <option value="java">Java (.java)</option>
+            <option value="kotlin">Kotlin (.kt)</option>
+            <option value="python">Python (.py)</option>
+            <option value="javascript">JavaScript (.js)</option>
+            <option value="typescript">TypeScript (.ts)</option>
+            <option value="html">HTML5 (.html)</option>
+            <option value="css">CSS3 (.css)</option>
+            <option value="cpp">C++ (.cpp)</option>
+            <option value="c">C (.c)</option>
+            <option value="sql">SQL (.sql)</option>
+            <option value="json">JSON (.json)</option>
+            <option value="markdown">Markdown (.md)</option>
+          </select>
+
+          <select id="ai-action-select" title="Task Type">
+            <option value="generate">⚡ Write New Code</option>
+            <option value="fix">🛠 Fix / Debug Code</option>
+            <option value="optimize">🚀 Optimize Code</option>
+            <option value="comment">📝 Add Comments</option>
+            <option value="explain">💡 Explain Code</option>
+          </select>
+        </div>
+
+        <textarea id="ai-prompt-input" rows="3" placeholder="Describe the code you want (e.g., 'Create a Java login validator class' or 'Write a Python REST API scraper')..."></textarea>
+
+        <button id="btn-ai-run" class="pill-btn primary ai-run-btn">Generate Code with AI</button>
+
+        <!-- AI Response & Generated Code Output -->
+        <div id="ai-result-box" class="ai-result-box hidden">
+          <div id="ai-explanation" class="ai-explanation"></div>
+          <div id="ai-code-container" class="ai-code-container hidden">
+            <div class="ai-code-actions">
+              <button id="btn-ai-insert" class="pill-btn sm primary">+ Insert</button>
+              <button id="btn-ai-replace" class="pill-btn sm">↻ Replace File</button>
+              <button id="btn-ai-newfile" class="pill-btn sm">📄 New File</button>
+              <button id="btn-ai-copy" class="pill-btn sm">📋 Copy</button>
+            </div>
+            <pre id="ai-code-output" class="ai-code-output"></pre>
+          </div>
         </div>
       </div>
     </div>
