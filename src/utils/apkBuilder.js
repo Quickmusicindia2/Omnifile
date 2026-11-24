@@ -21,3 +21,5 @@ export function buildDebugProjectArchiveBytes({ appName = 'OmniFileApp', package
   const zipBytes = buildProjectZipBytes(entries);
   return { bytes: zipBytes, entryCount: entries.length };
 }
+
+export const buildDebugApkArchiveBytes = buildDebugProjectArchiveBytes;
