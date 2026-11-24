@@ -31,10 +31,10 @@ export class WorkflowPaneController {
     this.onRunDebugApk = onRunDebugApk;
 
     this.projectTitle = 'Workspace Project';
-    this.files = []; // [{ path, name, content, status: 'Created' | 'Building' | 'Ready' }]
-    this.logs = ['Workflow pane ready. Build an app or run Debug APK workflow.'];
+    this.files = [];
+    this.logs = ['Workflow pane ready. Use GitHub Actions to compile an installable Android APK, or export the project ZIP.'];
     this.isBuilding = false;
-    this.lastApkInfo = null;
+    this.lastBundleInfo = null;
     this.showConfig = false;
   }
 
@@ -63,17 +63,13 @@ export class WorkflowPaneController {
   setBuildingState(building, statusMsg = '') {
     this.isBuilding = building;
     if (statusMsg) this.addLog(statusMsg);
-    this.files = this.files.map((f) => ({
-      ...f,
-      status: building ? 'Building Debug APK...' : 'Debug Ready'
-    }));
     this.render();
   }
 
-  setLastApkResult(info) {
-    this.lastApkInfo = info;
+  setLastBundleResult(info) {
+    this.lastBundleInfo = info;
     this.isBuilding = false;
-    this.addLog(`Debug APK ready: ${info.fileName} (CRC: ${info.checksumHex || 'OK'})`);
+    this.addLog(`Exported project bundle: ${info.fileName}`);
     this.render();
   }
 
@@ -106,20 +102,21 @@ export class WorkflowPaneController {
         <div class="wf-top-card">
           <div class="wf-title-row">
             <div>
-              <h4 class="wf-title">⚙ Build & Debug APK Workflow</h4>
+              <h4 class="wf-title">⚙ APK Build & Project Workflow</h4>
               <div class="wf-sub">Project: <strong>${escHtml(this.projectTitle)}</strong> • Files: <strong>${this.files.length}</strong></div>
+              <div class="wf-sub">Installable APKs are compiled by Android SDK/Gradle (GitHub Actions). Phone export saves a <strong>.zip</strong> source package.</div>
             </div>
             <div class="wf-top-btns">
               <button id="wf-toggle-gh" class="icon-btn sm" title="GitHub Actions Settings">⚙️</button>
               <button id="wf-btn-build-apk" class="pill-btn sm primary" ${this.isBuilding ? 'disabled' : ''}>
-                ${this.isBuilding ? '⏳ Building APK...' : '▶ Build Debug APK'}
+                ${this.isBuilding ? '⏳ Working...' : '📦 Export Project ZIP / Trigger Build'}
               </button>
             </div>
           </div>
 
           <div id="wf-gh-box" class="wf-gh-box ${this.showConfig ? '' : 'hidden'}">
             <label>GitHub Repo (owner/repo)
-              <input id="wf-gh-repo" type="text" value="${escHtml(cfg.repo)}" placeholder="e.g. username/my-android-app" />
+              <input id="wf-gh-repo" type="text" value="${escHtml(cfg.repo)}" placeholder="e.g. Quickmusicindia2/Omnifile" />
             </label>
             <div class="row-2">
               <label>Workflow File
@@ -135,10 +132,9 @@ export class WorkflowPaneController {
           </div>
 
           ${
-            this.lastApkInfo
+            this.lastBundleInfo
               ? `<div class="wf-apk-banner">
-                  <span>📦 <strong>${escHtml(this.lastApkInfo.fileName)}</strong> (${escHtml(this.lastApkInfo.location || 'Saved to Storage')})</span>
-                  <button id="wf-btn-save-apk-again" class="pill-btn sm primary">💾 Save APK</button>
+                  <span>📦 <strong>${escHtml(this.lastBundleInfo.fileName)}</strong> (${escHtml(this.lastBundleInfo.location || 'Saved to Storage')})</span>
                 </div>`
               : ''
           }
@@ -173,10 +169,6 @@ export class WorkflowPaneController {
 
     this.container.querySelector('#wf-btn-build-apk')?.addEventListener('click', () => {
       if (this.onRunDebugApk) this.onRunDebugApk(this.files);
-    });
-
-    this.container.querySelector('#wf-btn-save-apk-again')?.addEventListener('click', () => {
-      if (this.onRunDebugApk) this.onRunDebugApk(this.files, true);
     });
 
     this.container.querySelectorAll('.wf-btn-open').forEach((btn) => {
