@@ -95,7 +95,7 @@ function switchMode(mode) {
 
   const category = detectFileCategory(activeFile.name);
   if (mode === 'preview') {
-    renderPreview(previewFrame, codeEditor.getValue(), category);
+    renderPreview(previewFrame, codeEditor.getValue(), category, activeFile.name);
   } else if (mode === 'java') {
     renderJavaViewer(document.getElementById('java-viewer-wrap'), codeEditor.getValue());
   } else if (mode === 'table') {
