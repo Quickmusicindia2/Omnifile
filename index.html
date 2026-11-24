@@ -100,10 +100,14 @@
           <button id="pdf-next" class="pill-btn sm">▶</button>
           <button id="pdf-zoom-out" class="pill-btn sm">-</button>
           <button id="pdf-zoom-in" class="pill-btn sm">+</button>
-          <button id="pdf-add-text" class="pill-btn sm primary">+ Add Text</button>
+          <button id="pdf-add-text" class="pill-btn sm primary">✏ Edit / Text</button>
+          <button id="pdf-add-image" class="pill-btn sm">🖼 + Image</button>
+          <button id="pdf-draw-toggle" class="pill-btn sm">✍ Draw</button>
+          <button id="pdf-draw-commit" class="pill-btn sm primary hidden">✓ Apply Ink</button>
           <button id="pdf-rotate" class="pill-btn sm">↻ Rotate</button>
           <button id="pdf-del-page" class="pill-btn sm danger">🗑 Page</button>
           <button id="pdf-new-blank" class="pill-btn sm">+ Blank Page</button>
+          <span id="pdf-tap-coords" class="pdf-coords-chip" title="Tap anywhere on PDF to pick coordinates">Tap PDF: X=60, Y=700</span>
         </div>
         <div id="pdf-canvas-wrap" class="pdf-canvas-wrap">
           <canvas id="pdf-canvas"></canvas>
@@ -155,18 +159,31 @@
       </div>
     </div>
 
-    <!-- PDF Add Text Modal -->
+    <!-- PDF Add / Edit Text Modal -->
     <div id="modal-pdf-text" class="modal hidden">
       <div class="modal-card">
-        <h3>Add Text to PDF Page</h3>
+        <h3>Add or Edit Text on PDF</h3>
+        <span class="ai-sub">Tip: Tap anywhere on the PDF page first to auto-set X & Y position. Supports Hindi & English.</span>
         <label>Text Content
-          <textarea id="pdf-text-input" rows="3" placeholder="Enter text to stamp on current page..."></textarea>
+          <textarea id="pdf-text-input" rows="3" placeholder="Enter new or replacement text..."></textarea>
         </label>
+        <label style="flex-direction:row;align-items:center;gap:8px;color:var(--text);">
+          <input id="pdf-text-cover" type="checkbox" style="width:auto;" />
+          <span>Cover / Replace existing text (white background box)</span>
+        </label>
+        <div id="pdf-cover-dims" class="row-2 hidden">
+          <label>Cover Box Width (pt)
+            <input id="pdf-cover-w" type="number" value="180" min="20" />
+          </label>
+          <label>Cover Box Height (pt)
+            <input id="pdf-cover-h" type="number" value="28" min="10" />
+          </label>
+        </div>
         <div class="row-2">
           <label>X Position (pt)
-            <input id="pdf-text-x" type="number" value="50" min="0" />
+            <input id="pdf-text-x" type="number" value="60" min="0" />
           </label>
-          <label>Y Position (pt from bottom)
+          <label>Y Position (pt)
             <input id="pdf-text-y" type="number" value="700" min="0" />
           </label>
         </div>
@@ -174,13 +191,38 @@
           <label>Font Size
             <input id="pdf-text-size" type="number" value="16" min="6" max="72" />
           </label>
-          <label>Color
+          <label>Text Color
             <input id="pdf-text-color" type="color" value="#1e293b" />
           </label>
         </div>
         <div class="modal-actions">
           <button id="btn-pdf-text-cancel" class="pill-btn">Cancel</button>
-          <button id="btn-pdf-text-apply" class="pill-btn primary">Apply to Page</button>
+          <button id="btn-pdf-text-apply" class="pill-btn primary">Apply to PDF</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PDF Insert Image Modal -->
+    <div id="modal-pdf-image" class="modal hidden">
+      <div class="modal-card">
+        <h3>Insert Image into PDF Page</h3>
+        <label>Select Image (PNG / JPG)
+          <input id="pdf-image-file" type="file" accept="image/png,image/jpeg,image/webp" />
+        </label>
+        <div class="row-2">
+          <label>X Position (pt)
+            <input id="pdf-img-x" type="number" value="60" min="0" />
+          </label>
+          <label>Y Position (pt)
+            <input id="pdf-img-y" type="number" value="650" min="0" />
+          </label>
+        </div>
+        <label>Image Width (pt)
+          <input id="pdf-img-w" type="number" value="140" min="20" max="550" />
+        </label>
+        <div class="modal-actions">
+          <button id="btn-pdf-img-cancel" class="pill-btn">Cancel</button>
+          <button id="btn-pdf-img-apply" class="pill-btn primary">Insert Image</button>
         </div>
       </div>
     </div>
