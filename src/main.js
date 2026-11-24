@@ -22,7 +22,11 @@ import {
   getSavedAiConfig,
   saveAiConfig
 } from './editors/aiAgent.js';
-import { buildProjectZipBytes } from './utils/zipExport.js';
+import {
+  WorkflowPaneController,
+  getGitHubWorkflowConfig
+} from './editors/workflowPane.js';
+import { buildDebugApkArchiveBytes } from './utils/apkBuilder.js';
 
 // State
 let activeFile = {
@@ -32,6 +36,7 @@ let activeFile = {
 };
 let currentMode = 'code';
 let isDarkTheme = true;
+let currentProjectName = 'OmniFile Studio Project';
 
 // DOM Elements
 const elFilename = document.getElementById('current-filename');
@@ -40,6 +45,7 @@ const modeTabs = document.querySelectorAll('.mode-tab');
 const panes = {
   code: document.getElementById('view-code'),
   preview: document.getElementById('view-preview'),
+  workflow: document.getElementById('view-workflow'),
   java: document.getElementById('view-java'),
   table: document.getElementById('view-table'),
   pdf: document.getElementById('view-pdf')
@@ -74,6 +80,118 @@ const csvEditor = new CsvEditorController(
     await saveWorkspaceFile(activeFile);
   }
 );
+
+const workflowPane = new WorkflowPaneController(
+  document.getElementById('workflow-pane-wrap'),
+  {
+    onOpenFile: async (wfFile) => {
+      const allSaved = await listWorkspaceFiles();
+      const matched = allSaved.find((x) => x.name === wfFile.name);
+      await openFileRecord(
+        matched || {
+          name: wfFile.name,
+          content: wfFile.content || '',
+          isBinary: false
+        }
+      );
+      switchMode('code');
+      showToast(`Opened ${wfFile.name} in Code Space`);
+    },
+    onSaveFile: async (wfFile) => {
+      const allSaved = await listWorkspaceFiles();
+      const matched = allSaved.find((x) => x.name === wfFile.name);
+      const dataToSave = matched ? matched.content : wfFile.content || '';
+      const isBin = Boolean(matched && matched.isBinary);
+      const res = await downloadToDevice(wfFile.name, dataToSave, isBin);
+      showToast(res.message || `Saved ${wfFile.name}`);
+    },
+    onRunDebugApk: async (wfFiles) => {
+      await runDebugApkWorkflow(wfFiles);
+    }
+  }
+);
+
+async function syncWorkspaceIntoWorkflow(titleOverride = '') {
+  if (titleOverride) currentProjectName = titleOverride;
+  const saved = await listWorkspaceFiles();
+  const mapped = saved.map((f) => ({
+    path: f.name,
+    name: f.name,
+    content: f.isBinary ? '[Binary PDF Data]' : (f.content || ''),
+    status: 'In Workspace'
+  }));
+  workflowPane.setProjectFiles(currentProjectName, mapped);
+}
+
+async function runDebugApkWorkflow(wfFiles = []) {
+  workflowPane.setBuildingState(true, 'Starting Debug APK build workflow...');
+  try {
+    const saved = await listWorkspaceFiles();
+    const projectFiles = saved
+      .filter((f) => !f.isBinary)
+      .map((f) => ({
+        path: f.name,
+        content: f.content || ''
+      }));
+
+    if (projectFiles.length === 0 && Array.isArray(wfFiles) && wfFiles.length > 0) {
+      for (const item of wfFiles) {
+        projectFiles.push({ path: item.path || item.name, content: item.content || '' });
+      }
+    }
+
+    const ghCfg = getGitHubWorkflowConfig();
+    if (ghCfg.repo && ghCfg.token) {
+      workflowPane.addLog(`Triggering GitHub Actions (${ghCfg.repo} / ${ghCfg.workflowFile})...`);
+      const dispatchUrl = `https://api.github.com/repos/${ghCfg.repo}/actions/workflows/${encodeURIComponent(ghCfg.workflowFile)}/dispatches`;
+      const resp = await fetch(dispatchUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${ghCfg.token}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          ref: 'main',
+          inputs: { build_type: 'debug' }
+        })
+      });
+      if (resp.ok || resp.status === 204) {
+        workflowPane.addLog('GitHub Actions debug APK workflow dispatched successfully.');
+      } else {
+        workflowPane.addLog(`GitHub dispatch returned ${resp.status}; building local debug APK package...`);
+      }
+    }
+
+    const slug =
+      (currentProjectName || 'omnifile-app')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'omnifile-app';
+    const apkFileName = `${slug}-debug.apk`;
+    const pkgGuess = `com.omnifile.${slug.replace(/-/g, '')}`;
+
+    workflowPane.addLog(`Packaging debug APK (${apkFileName}) with ${projectFiles.length} source file(s)...`);
+    const built = buildDebugApkArchiveBytes({
+      appName: currentProjectName,
+      packageName: pkgGuess,
+      files: projectFiles
+    });
+
+    const saveRes = await downloadToDevice(apkFileName, built.bytes, true);
+    const checksumHex = built.checksum.toString(16).toUpperCase().padStart(8, '0');
+
+    workflowPane.setLastApkResult({
+      fileName: apkFileName,
+      checksumHex,
+      location: saveRes.message || 'Saved to local storage'
+    });
+    showToast(`Debug APK built & saved: ${apkFileName}`);
+  } catch (err) {
+    workflowPane.setBuildingState(false, 'Debug APK build error: ' + (err && err.message ? err.message : 'Failed'));
+    showToast('Debug APK build failed');
+  }
+}
 
 const pdfTapCoordsEl = document.getElementById('pdf-tap-coords');
 const pdfInlineBar = document.getElementById('pdf-inline-line-bar');
@@ -134,6 +252,8 @@ function switchMode(mode) {
     renderJavaViewer(document.getElementById('java-viewer-wrap'), codeEditor.getValue());
   } else if (mode === 'table') {
     csvEditor.load(codeEditor.getValue(), getExtension(activeFile.name) === 'tsv');
+  } else if (mode === 'workflow') {
+    workflowPane.render();
   }
 }
 
@@ -152,9 +272,10 @@ async function openFileRecord(record) {
     switchMode('pdf');
     await pdfEditor.loadBytes(record.content);
   } else {
-    const fileContent = typeof record.content === 'string' && record.content.length > 0
-      ? record.content
-      : getTemplateContent(getExtension(record.name));
+    const fileContent =
+      typeof record.content === 'string' && record.content.length > 0
+        ? record.content
+        : getTemplateContent(getExtension(record.name));
     activeFile.content = fileContent;
     codeEditor.setDocument(fileContent, record.name);
     if (modes.includes('table')) {
@@ -166,6 +287,7 @@ async function openFileRecord(record) {
 
   await saveWorkspaceFile(activeFile);
   await refreshFileDrawer();
+  await syncWorkspaceIntoWorkflow();
 }
 
 async function refreshFileDrawer() {
@@ -191,6 +313,7 @@ async function refreshFileDrawer() {
       e.stopPropagation();
       await deleteWorkspaceFile(f.name);
       await refreshFileDrawer();
+      await syncWorkspaceIntoWorkflow();
       showToast(`Removed ${f.name}`);
     });
     li.appendChild(delBtn);
@@ -555,7 +678,7 @@ btnPdfDrawCommit?.addEventListener('click', async () => {
   }
 });
 
-// AI Coding Agent Controller
+// AI Studio & Coding Agent Controller (writes directly into Code Space + populates Workflow pane)
 const aiModal = document.getElementById('modal-ai-agent');
 const aiSettingsBox = document.getElementById('ai-settings-box');
 const aiApiKeyInput = document.getElementById('ai-api-key');
@@ -564,13 +687,6 @@ const aiLangSelect = document.getElementById('ai-lang-select');
 const aiActionSelect = document.getElementById('ai-action-select');
 const aiPromptInput = document.getElementById('ai-prompt-input');
 const btnAiRun = document.getElementById('btn-ai-run');
-const aiResultBox = document.getElementById('ai-result-box');
-const aiExplanation = document.getElementById('ai-explanation');
-const aiCodeContainer = document.getElementById('ai-code-container');
-const aiCodeOutput = document.getElementById('ai-code-output');
-
-let lastAiGeneratedCode = '';
-let lastAiSuggestedExt = 'txt';
 
 document.getElementById('btn-ai-agent')?.addEventListener('click', () => {
   const cfg = getSavedAiConfig();
@@ -597,71 +713,6 @@ document.getElementById('btn-ai-save-key')?.addEventListener('click', () => {
   showToast((aiApiKeyInput?.value || '').trim() ? 'Gemini API key saved!' : 'Switched to Offline AI mode');
 });
 
-const aiMiniEmulator = document.getElementById('ai-mini-emulator');
-const aiEmuTitle = document.getElementById('ai-emu-title');
-const aiEmuFrame = document.getElementById('ai-emu-frame');
-
-function escapeForHtmlPre(s) {
-  return String(s || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
-function updateAiMiniEmulator(code, ext) {
-  if (!aiEmuFrame || !code) return;
-  const cleanExt = (ext || 'txt').toLowerCase();
-  if (cleanExt === 'html' || cleanExt === 'htm' || cleanExt === 'svg') {
-    if (aiEmuTitle) aiEmuTitle.textContent = 'Mini Live Screen • HTML/UI Preview';
-    aiEmuFrame.srcdoc = code;
-  } else if (cleanExt === 'css') {
-    if (aiEmuTitle) aiEmuTitle.textContent = 'Mini Live Screen • CSS Style Preview';
-    aiEmuFrame.srcdoc =
-      '<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
-      code +
-      '</style></head><body><div class="container"><h3>CSS Live Preview</h3><p>Sample UI element styled with your CSS.</p><button class="btn-primary">Action Button</button></div></body></html>';
-  } else {
-    if (aiEmuTitle) aiEmuTitle.textContent = 'Mini Live Screen • ' + cleanExt.toUpperCase() + ' Runner';
-    const runnerScript =
-      cleanExt === 'js' || cleanExt === 'mjs' || cleanExt === 'jsx'
-        ? '<script>try { ' +
-          code.replace(/<\/script>/gi, '<\\/script>') +
-          ' } catch (e) { console.error(e); }</script>'
-        : '';
-    aiEmuFrame.srcdoc =
-      '<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
-      'body{margin:0;padding:10px;background:#090d16;color:#cbd5e1;font-family:ui-monospace,monospace;font-size:11px;}' +
-      '.hdr{color:#60a5fa;font-weight:700;margin-bottom:6px;font-size:10px;text-transform:uppercase;}' +
-      'pre{margin:0;white-space:pre-wrap;word-break:break-word;}' +
-      '.log{color:#34d399;margin-top:6px;border-top:1px solid #1e293b;padding-top:6px;}' +
-      '</style></head><body>' +
-      '<div class="hdr">Simulated Output (' +
-      cleanExt +
-      ')</div>' +
-      '<pre>' +
-      escapeForHtmlPre(code) +
-      '</pre>' +
-      '<div id="emu-console" class="log"></div>' +
-      '<script>(function(){var box=document.getElementById("emu-console");var orig=console.log;console.log=function(){var msg=Array.prototype.slice.call(arguments).join(" ");var d=document.createElement("div");d.textContent="> "+msg;box.appendChild(d);if(orig)orig.apply(console,arguments);};window.onerror=function(m){var d=document.createElement("div");d.style.color="#f87171";d.textContent="Error: "+m;box.appendChild(d);};})();</script>' +
-      runnerScript +
-      '</body></html>';
-  }
-}
-
-document.getElementById('btn-ai-toggle-emu')?.addEventListener('click', () => {
-  aiMiniEmulator?.classList.toggle('hidden');
-  if (aiMiniEmulator && !aiMiniEmulator.classList.contains('hidden') && lastAiGeneratedCode) {
-    updateAiMiniEmulator(lastAiGeneratedCode, lastAiSuggestedExt);
-  }
-});
-
-document.getElementById('btn-ai-emu-refresh')?.addEventListener('click', () => {
-  if (lastAiGeneratedCode) {
-    updateAiMiniEmulator(lastAiGeneratedCode, lastAiSuggestedExt);
-    showToast('Mini screen reloaded');
-  }
-});
-
 btnAiRun?.addEventListener('click', async () => {
   const prompt = aiPromptInput ? aiPromptInput.value.trim() : '';
   const action = aiActionSelect ? aiActionSelect.value : 'generate';
@@ -671,7 +722,7 @@ btnAiRun?.addEventListener('click', async () => {
   }
 
   btnAiRun.disabled = true;
-  btnAiRun.textContent = '⏳ Thinking & Writing Code...';
+  btnAiRun.textContent = '⏳ Writing into Code Space...';
   try {
     const res = await askCodingAgent({
       prompt,
@@ -681,18 +732,31 @@ btnAiRun?.addEventListener('click', async () => {
       filename: activeFile.name
     });
 
-    lastAiGeneratedCode = res.code || '';
-    lastAiSuggestedExt = res.suggestedExt || 'txt';
-
-    aiResultBox?.classList.remove('hidden');
-    if (aiExplanation) aiExplanation.textContent = res.explanation || '';
-
-    if (lastAiGeneratedCode) {
-      aiCodeContainer?.classList.remove('hidden');
-      if (aiCodeOutput) aiCodeOutput.textContent = lastAiGeneratedCode;
-      updateAiMiniEmulator(lastAiGeneratedCode, lastAiSuggestedExt);
-    } else {
-      aiCodeContainer?.classList.add('hidden');
+    if (res.code) {
+      if (action === 'fix' || action === 'optimize' || action === 'comment') {
+        if (!activeFile.isBinary) {
+          codeEditor.setDocument(res.code, activeFile.name);
+          activeFile.content = res.code;
+          await saveWorkspaceFile(activeFile);
+        }
+      } else {
+        const outName = `ai_code_${Date.now().toString().slice(-4)}.${res.suggestedExt || 'txt'}`;
+        await openFileRecord({
+          name: outName,
+          content: res.code,
+          isBinary: false
+        });
+      }
+      workflowPane.addLog(`AI generated code into Code Space (${activeFile.name}).`);
+      workflowPane.render();
+      switchMode('code');
+      aiModal?.classList.add('hidden');
+      showToast(`Code written in Code Space (${activeFile.name})`);
+    } else if (res.explanation) {
+      workflowPane.addLog(`AI Note: ${res.explanation.slice(0, 120)}`);
+      workflowPane.render();
+      aiModal?.classList.add('hidden');
+      showToast(res.explanation.slice(0, 90));
     }
   } catch (err) {
     showToast(err.message || 'AI Agent error');
@@ -700,51 +764,6 @@ btnAiRun?.addEventListener('click', async () => {
     btnAiRun.disabled = false;
     btnAiRun.textContent = 'Generate Code with AI';
   }
-});
-
-document.getElementById('btn-ai-insert')?.addEventListener('click', () => {
-  if (!lastAiGeneratedCode) return;
-  if (activeFile.isBinary) {
-    showToast('Cannot insert code into a binary PDF');
-    return;
-  }
-  switchMode('code');
-  codeEditor.insertAtCursor('\n' + lastAiGeneratedCode + '\n');
-  aiModal?.classList.add('hidden');
-  showToast('Inserted AI code at cursor');
-});
-
-document.getElementById('btn-ai-replace')?.addEventListener('click', async () => {
-  if (!lastAiGeneratedCode) return;
-  if (activeFile.isBinary) {
-    showToast('Cannot replace binary PDF with text');
-    return;
-  }
-  switchMode('code');
-  codeEditor.setDocument(lastAiGeneratedCode, activeFile.name);
-  activeFile.content = lastAiGeneratedCode;
-  await saveWorkspaceFile(activeFile);
-  aiModal?.classList.add('hidden');
-  showToast(`Replaced ${activeFile.name} with AI code`);
-});
-
-document.getElementById('btn-ai-newfile')?.addEventListener('click', async () => {
-  if (!lastAiGeneratedCode) return;
-  const newName = `ai_generated_${Date.now().toString().slice(-4)}.${lastAiSuggestedExt}`;
-  await openFileRecord({
-    name: newName,
-    content: lastAiGeneratedCode,
-    isBinary: false
-  });
-  switchMode('code');
-  aiModal?.classList.add('hidden');
-  showToast(`Created & opened ${newName}`);
-});
-
-document.getElementById('btn-ai-copy')?.addEventListener('click', async () => {
-  if (!lastAiGeneratedCode) return;
-  const ok = await copyTextToClipboard(lastAiGeneratedCode);
-  showToast(ok ? 'AI code copied to clipboard' : 'Copy failed');
 });
 
 // AI Studio Tabs (Android App Builder vs Code Assistant)
@@ -761,19 +780,12 @@ aiStudioTabs.forEach((tab) => {
   });
 });
 
-// Android Studio Complete App Builder Controller
+// Android Studio Complete App Builder -> writes full project to Code Space & populates Workflow pane
 const abAppName = document.getElementById('ab-app-name');
 const abPkgName = document.getElementById('ab-pkg-name');
 const abLangSelect = document.getElementById('ab-lang-select');
 const abDescInput = document.getElementById('ab-desc-input');
 const btnAbGenerate = document.getElementById('btn-ab-generate');
-const abResultBox = document.getElementById('ab-result-box');
-const abSummary = document.getElementById('ab-summary');
-const abEmuTitle = document.getElementById('ab-emu-title');
-const abEmuFrame = document.getElementById('ab-emu-frame');
-const abFileList = document.getElementById('ab-file-list');
-
-let lastBuiltAndroidProject = null;
 
 btnAbGenerate?.addEventListener('click', async () => {
   const appName = abAppName?.value.trim() || 'My Android App';
@@ -782,7 +794,7 @@ btnAbGenerate?.addEventListener('click', async () => {
   const description = abDescInput?.value.trim() || 'Complete Android Studio mobile app';
 
   btnAbGenerate.disabled = true;
-  btnAbGenerate.textContent = '⏳ Building Android Studio Project...';
+  btnAbGenerate.textContent = '⏳ Creating Project in Code Space & Workflow...';
 
   try {
     const project = await buildCompleteAndroidAppProject({
@@ -791,73 +803,51 @@ btnAbGenerate?.addEventListener('click', async () => {
       appLanguage,
       description
     });
-    lastBuiltAndroidProject = project;
 
-    abResultBox?.classList.remove('hidden');
-    if (abSummary) abSummary.textContent = project.summary;
-    if (abEmuTitle) abEmuTitle.textContent = `Android Emulator • ${project.appName} (${project.language})`;
-    if (project.previewHtml && abEmuFrame) {
-      abEmuFrame.srcdoc = project.previewHtml;
-    }
+    currentProjectName = project.appName || appName;
+    const wfItems = [];
+    let primaryRecord = null;
 
-    if (abFileList) {
-      abFileList.innerHTML = '';
-      project.files.forEach((fileObj) => {
-        const btn = document.createElement('button');
-        btn.className = 'ab-file-chip';
-        btn.textContent = fileObj.path;
-        btn.title = 'Open in Editor';
-        btn.addEventListener('click', async () => {
-          const shortName = fileObj.path.split('/').pop() || fileObj.path;
-          await openFileRecord({
-            name: shortName,
-            content: fileObj.content,
-            isBinary: false
-          });
-          aiModal?.classList.add('hidden');
-          showToast(`Opened ${fileObj.path}`);
-        });
-        abFileList.appendChild(btn);
+    for (const f of project.files || []) {
+      const shortName = (f.path || 'file.txt').split('/').pop() || 'file.txt';
+      const rec = { name: shortName, content: f.content || '', isBinary: false };
+      await saveWorkspaceFile(rec);
+      wfItems.push({
+        path: f.path || shortName,
+        name: shortName,
+        content: f.content || '',
+        status: 'Created'
       });
+      if (shortName.startsWith('MainActivity.')) {
+        primaryRecord = rec;
+      }
     }
 
-    showToast(`Built ${project.files.length}-file Android Studio project!`);
+    workflowPane.setProjectFiles(currentProjectName, wfItems);
+    await refreshFileDrawer();
+
+    const target = primaryRecord || (wfItems[0] ? { name: wfItems[0].name, content: wfItems[0].content, isBinary: false } : null);
+    if (target) {
+      activeFile = target;
+      if (elFilename) elFilename.textContent = target.name;
+      if (elBadge) elBadge.textContent = getExtension(target.name).toUpperCase();
+      const modes = getAvailableModes(target.name);
+      modeTabs.forEach((btn) => {
+        btn.classList.toggle('hidden', !modes.includes(btn.dataset.mode));
+      });
+      codeEditor.setDocument(target.content, target.name);
+      await saveWorkspaceFile(target);
+    }
+
+    aiModal?.classList.add('hidden');
+    switchMode('code');
+    showToast(`Created ${wfItems.length} files in Code Space & Workflow`);
   } catch (err) {
     showToast(err.message || 'Failed to generate Android project');
   } finally {
     btnAbGenerate.disabled = false;
     btnAbGenerate.textContent = '🚀 Build Complete Android Studio App';
   }
-});
-
-document.getElementById('btn-ab-download-zip')?.addEventListener('click', async () => {
-  if (!lastBuiltAndroidProject || !lastBuiltAndroidProject.files?.length) return;
-  const zipBytes = buildProjectZipBytes(lastBuiltAndroidProject.files);
-  const slug = lastBuiltAndroidProject.appName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'android-app';
-  const zipName = `${slug}-android-studio.zip`;
-  const res = await downloadToDevice(zipName, zipBytes, true);
-  showToast(res.message || `Exported ${zipName}`);
-});
-
-document.getElementById('btn-ab-load-workspace')?.addEventListener('click', async () => {
-  if (!lastBuiltAndroidProject || !lastBuiltAndroidProject.files?.length) return;
-  let mainRecord = null;
-  for (const f of lastBuiltAndroidProject.files) {
-    const shortName = f.path.split('/').pop() || f.path;
-    const rec = { name: shortName, content: f.content, isBinary: false };
-    await saveWorkspaceFile(rec);
-    if (shortName.startsWith('MainActivity.')) {
-      mainRecord = rec;
-    }
-  }
-  const target = mainRecord || {
-    name: lastBuiltAndroidProject.files[0].path.split('/').pop(),
-    content: lastBuiltAndroidProject.files[0].content,
-    isBinary: false
-  };
-  await openFileRecord(target);
-  aiModal?.classList.add('hidden');
-  showToast(`Loaded ${lastBuiltAndroidProject.files.length} Android project files into workspace`);
 });
 
 // Top-right Three-Dot Menu (New, Open, Save)
@@ -897,4 +887,5 @@ if (btnMoreMenu && moreMenuDropdown) {
   } else {
     await openFileRecord(activeFile);
   }
+  await syncWorkspaceIntoWorkflow();
 })();

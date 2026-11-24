@@ -937,3 +937,150 @@ html, body, #app {
   color: var(--text);
   font-size: 13px;
 }
+
+/* Workflow & Debug APK Builder Pane */
+.workflow-pane-wrap {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  background: var(--bg);
+}
+
+.wf-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wf-top-card,
+.wf-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wf-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wf-title {
+  margin: 0;
+  font-size: 14px;
+}
+
+.wf-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.wf-top-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wf-gh-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wf-apk-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  font-size: 12px;
+  color: #6ee7b7;
+}
+
+.wf-sec-head {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+.wf-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wf-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.wf-file-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.wf-file-path {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: #38bdf8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wf-file-status {
+  font-size: 10px;
+  color: #34d399;
+}
+
+.wf-file-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.wf-empty {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 8px;
+}
+
+.wf-log-box {
+  background: #090d16;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  max-height: 150px;
+  overflow-y: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
