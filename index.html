@@ -100,15 +100,25 @@
           <button id="pdf-next" class="pill-btn sm">▶</button>
           <button id="pdf-zoom-out" class="pill-btn sm">-</button>
           <button id="pdf-zoom-in" class="pill-btn sm">+</button>
-          <button id="pdf-add-text" class="pill-btn sm primary">✏ Edit / Text</button>
+          <button id="pdf-add-text" class="pill-btn sm primary">✏ Edit Line</button>
+          <button id="pdf-boxes-toggle" class="pill-btn sm">◻ Lines</button>
           <button id="pdf-add-image" class="pill-btn sm">🖼 + Image</button>
           <button id="pdf-draw-toggle" class="pill-btn sm">✍ Draw</button>
           <button id="pdf-draw-commit" class="pill-btn sm primary hidden">✓ Apply Ink</button>
           <button id="pdf-rotate" class="pill-btn sm">↻ Rotate</button>
           <button id="pdf-del-page" class="pill-btn sm danger">🗑 Page</button>
           <button id="pdf-new-blank" class="pill-btn sm">+ Blank Page</button>
-          <span id="pdf-tap-coords" class="pdf-coords-chip" title="Tap anywhere on PDF to pick coordinates">Tap PDF: X=60, Y=700</span>
+          <span id="pdf-tap-coords" class="pdf-coords-chip" title="Tap any line on PDF to edit">Tap a PDF line</span>
         </div>
+
+        <!-- Inline Line Editor Bar (appears when a line on the PDF is tapped) -->
+        <div id="pdf-inline-line-bar" class="pdf-inline-line-bar hidden">
+          <input id="pdf-inline-line-input" type="text" placeholder="Edit line text here (erase or type new text)..." autocomplete="off" />
+          <button id="btn-pdf-inline-ok" class="pill-btn sm primary">✓ OK</button>
+          <button id="btn-pdf-quick-save" class="pill-btn sm">💾 Save</button>
+          <button id="btn-pdf-inline-cancel" class="icon-btn sm" title="Cancel">✕</button>
+        </div>
+
         <div id="pdf-canvas-wrap" class="pdf-canvas-wrap">
           <canvas id="pdf-canvas"></canvas>
         </div>
@@ -168,10 +178,10 @@
           <textarea id="pdf-text-input" rows="3" placeholder="Enter new or replacement text..."></textarea>
         </label>
         <label style="flex-direction:row;align-items:center;gap:8px;color:var(--text);">
-          <input id="pdf-text-cover" type="checkbox" style="width:auto;" />
+          <input id="pdf-text-cover" type="checkbox" checked style="width:auto;" />
           <span>Cover / Replace existing text (white background box)</span>
         </label>
-        <div id="pdf-cover-dims" class="row-2 hidden">
+        <div id="pdf-cover-dims" class="row-2">
           <label>Cover Box Width (pt)
             <input id="pdf-cover-w" type="number" value="180" min="20" />
           </label>
