@@ -5,11 +5,11 @@ import { PDFDocument, StandardFonts, rgb, degrees } from 'pdf-lib';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
 function hexToRgb(hex) {
-  const clean = (hex || '#1e293b').replace('#', '');
+  const clean = (hex || '#0f172a').replace('#', '');
   const r = parseInt(clean.slice(0, 2), 16) / 255;
   const g = parseInt(clean.slice(2, 4), 16) / 255;
   const b = parseInt(clean.slice(4, 6), 16) / 255;
-  return rgb(isNaN(r) ? 0.1 : r, isNaN(g) ? 0.1 : g, isNaN(b) ? 0.2 : b);
+  return rgb(isNaN(r) ? 0.06 : r, isNaN(g) ? 0.09 : g, isNaN(b) ? 0.16 : b);
 }
 
 export async function createBlankPdfBytes() {
@@ -26,26 +26,36 @@ export async function createBlankPdfBytes() {
   return await doc.save();
 }
 
-// Render any Unicode text (including Hindi/Devanagari, emojis, symbols) onto a transparent high-DPI PNG
-// so pdf-lib can embed it on ANY PDF without WinAnsi encoding crashes!
-async function renderUnicodeTextToPngBytes({ text, fontSize = 16, color = '#1e293b', bgColor = '', padX = 4, padY = 3 }) {
+async function renderUnicodeLineToPngBytes({
+  text,
+  fontSize = 15,
+  color = '#0f172a',
+  bgColor = '#ffffff',
+  minWidthPt = 0,
+  minHeightPt = 0,
+  padX = 2,
+  padY = 2
+}) {
   const dpr = 3;
   const lines = String(text || '').split(/\r?\n/);
-  const fontSpec = `600 ${fontSize * dpr}px "Noto Sans Devanagari", "Noto Sans", system-ui, -apple-system, sans-serif`;
+  const fontSpec = `600 ${Math.max(8, Math.round(fontSize * dpr))}px "Noto Sans Devanagari", "Noto Sans", system-ui, -apple-system, sans-serif`;
 
   const measureCanvas = document.createElement('canvas');
   const mCtx = measureCanvas.getContext('2d');
   mCtx.font = fontSpec;
 
-  let maxWidth = 20;
+  let maxWidth = 12;
   for (const line of lines) {
     const w = mCtx.measureText(line || ' ').width;
     if (w > maxWidth) maxWidth = w;
   }
 
-  const lineHeight = Math.ceil(fontSize * dpr * 1.32);
-  const totalW = Math.ceil(maxWidth + padX * 2 * dpr);
-  const totalH = Math.ceil(lines.length * lineHeight + padY * 2 * dpr);
+  const lineHeight = Math.ceil(fontSize * dpr * 1.28);
+  const computedW = maxWidth + padX * 2 * dpr;
+  const computedH = lines.length * lineHeight + padY * 2 * dpr;
+
+  const totalW = Math.max(Math.ceil(computedW), Math.ceil((minWidthPt || 0) * dpr));
+  const totalH = Math.max(Math.ceil(computedH), Math.ceil((minHeightPt || 0) * dpr));
 
   const canvas = document.createElement('canvas');
   canvas.width = totalW;
@@ -58,11 +68,14 @@ async function renderUnicodeTextToPngBytes({ text, fontSize = 16, color = '#1e29
   }
 
   ctx.font = fontSpec;
-  ctx.fillStyle = color || '#1e293b';
-  ctx.textBaseline = 'top';
+  ctx.fillStyle = color || '#0f172a';
+  ctx.textBaseline = 'middle';
+
+  const blockHeight = lines.length * lineHeight;
+  const startY = Math.max(padY * dpr, (totalH - blockHeight) / 2) + lineHeight / 2;
 
   lines.forEach((line, idx) => {
-    ctx.fillText(line, padX * dpr, padY * dpr + idx * lineHeight);
+    ctx.fillText(line, padX * dpr, startY + idx * lineHeight);
   });
 
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
@@ -75,12 +88,13 @@ async function renderUnicodeTextToPngBytes({ text, fontSize = 16, color = '#1e29
 }
 
 export class PdfEditorController {
-  constructor(canvas, pageInfoEl, onBytesUpdated, onTapCoords) {
+  constructor(canvas, pageInfoEl, onBytesUpdated, onLineOpened) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.pageInfoEl = pageInfoEl;
     this.onBytesUpdated = onBytesUpdated;
-    this.onTapCoords = onTapCoords;
+    this.onLineOpened = onLineOpened;
+
     this.pdfBytes = null;
     this.pdfJsDoc = null;
     this.currentPage = 1;
@@ -88,18 +102,108 @@ export class PdfEditorController {
     this.scale = 1.15;
     this.lastPageWidthPt = 595.28;
     this.lastPageHeightPt = 841.89;
+
+    // Extracted horizontal text lines on current page
+    this.pageTextLines = [];
+    this.activeLine = null;
+    this.showLineGuides = true;
+
+    // Selected coordinates / area in PDF points (bottom-left origin)
     this.selectedX = 60;
     this.selectedY = 700;
+    this.selectedWidth = 180;
+    this.selectedHeight = 24;
+    this.selectedFontSize = 15;
 
-    // Draw mode state
+    // Freehand draw state
     this.drawMode = false;
     this.drawColor = '#ef4444';
     this.drawStrokeWidth = 3;
     this.isDrawing = false;
-    this.drawPaths = []; // [{ points: [{xPt, yPt}], color, width }]
+    this.drawPaths = [];
     this.currentPath = null;
 
     this._bindGestures();
+  }
+
+  _clientToPdfPt(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) {
+      return { xPt: this.selectedX, yPt: this.selectedY, relX: 0, relY: 0 };
+    }
+    const relX = Math.max(0, Math.min(rect.width, clientX - rect.left));
+    const relY = Math.max(0, Math.min(rect.height, clientY - rect.top));
+    const xPt = Math.round((relX / rect.width) * this.lastPageWidthPt);
+    const yPt = Math.round(this.lastPageHeightPt - (relY / rect.height) * this.lastPageHeightPt);
+    return { xPt, yPt, relX, relY };
+  }
+
+  getLineCssBox(lineObj) {
+    if (!lineObj) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    const scaleX = rect.width / this.lastPageWidthPt;
+    const scaleY = rect.height / this.lastPageHeightPt;
+    const left = lineObj.xPt * scaleX;
+    const top = (this.lastPageHeightPt - (lineObj.yPt + lineObj.heightPt)) * scaleY;
+    const width = Math.max(90, lineObj.widthPt * scaleX + 12);
+    const height = Math.max(24, lineObj.heightPt * scaleY + 6);
+    return { left, top, width, height };
+  }
+
+  _findLineAtPt(xPt, yPt) {
+    for (let i = this.pageTextLines.length - 1; i >= 0; i--) {
+      const ln = this.pageTextLines[i];
+      const padV = 6;
+      const padH = 8;
+      if (
+        xPt >= ln.xPt - padH &&
+        xPt <= ln.xPt + ln.widthPt + padH &&
+        yPt >= ln.yPt - padV &&
+        yPt <= ln.yPt + ln.heightPt + padV
+      ) {
+        return ln;
+      }
+    }
+    return null;
+  }
+
+  openLineEditorAt(lineObj, fallbackX = null, fallbackY = null) {
+    if (lineObj) {
+      this.activeLine = lineObj;
+      this.selectedX = Math.round(lineObj.xPt);
+      this.selectedY = Math.round(lineObj.yPt);
+      this.selectedWidth = Math.max(40, Math.round(lineObj.widthPt + 8));
+      this.selectedHeight = Math.max(16, Math.round(lineObj.heightPt + 4));
+      this.selectedFontSize = Math.max(9, Math.min(44, Math.round(lineObj.fontSizePt || 14)));
+    } else {
+      this.activeLine = {
+        text: '',
+        xPt: fallbackX != null ? fallbackX : this.selectedX,
+        yPt: fallbackY != null ? fallbackY : this.selectedY,
+        widthPt: 180,
+        heightPt: 22,
+        fontSizePt: this.selectedFontSize || 14,
+        isNewLine: true
+      };
+      this.selectedX = Math.round(this.activeLine.xPt);
+      this.selectedY = Math.round(this.activeLine.yPt);
+      this.selectedWidth = 180;
+      this.selectedHeight = 22;
+    }
+
+    this.renderPage();
+    if (this.onLineOpened) {
+      this.onLineOpened({
+        line: this.activeLine,
+        box: this.getLineCssBox(this.activeLine)
+      });
+    }
+  }
+
+  toggleLineGuides() {
+    this.showLineGuides = !this.showLineGuides;
+    this.renderPage();
+    return this.showLineGuides;
   }
 
   _bindGestures() {
@@ -109,7 +213,7 @@ export class PdfEditorController {
     let pinchStartDist = 0;
     let pinchStartScale = this.scale;
     let isPinching = false;
-    let lastTapTime = 0;
+    let touchMoved = false;
 
     const getTouchDist = (t1, t2) => {
       const dx = t2.clientX - t1.clientX;
@@ -117,26 +221,21 @@ export class PdfEditorController {
       return Math.hypot(dx, dy);
     };
 
-    const clientToPdfPt = (clientX, clientY) => {
-      const rect = this.canvas.getBoundingClientRect();
-      const relX = Math.max(0, Math.min(rect.width, clientX - rect.left));
-      const relY = Math.max(0, Math.min(rect.height, clientY - rect.top));
-      const xPt = Math.round((relX / rect.width) * this.lastPageWidthPt);
-      const yPt = Math.round(this.lastPageHeightPt - (relY / rect.height) * this.lastPageHeightPt);
-      return { xPt, yPt, relX, relY };
-    };
-
     wrap.addEventListener(
       'touchstart',
       (e) => {
+        touchMoved = false;
         if (e.touches.length === 2) {
           isPinching = true;
           this.isDrawing = false;
           pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
           pinchStartScale = this.scale;
           e.preventDefault();
-        } else if (e.touches.length === 1 && this.drawMode) {
-          const pt = clientToPdfPt(e.touches[0].clientX, e.touches[0].clientY);
+          return;
+        }
+
+        if (e.touches.length === 1 && this.drawMode) {
+          const pt = this._clientToPdfPt(e.touches[0].clientX, e.touches[0].clientY);
           this.isDrawing = true;
           this.currentPath = {
             color: this.drawColor,
@@ -164,11 +263,20 @@ export class PdfEditorController {
             this._pendingPinchScale = +previewScale.toFixed(2);
           }
           e.preventDefault();
-        } else if (this.isDrawing && this.drawMode && e.touches.length === 1 && this.currentPath) {
-          const pt = clientToPdfPt(e.touches[0].clientX, e.touches[0].clientY);
+          return;
+        }
+
+        if (this.isDrawing && this.drawMode && e.touches.length === 1 && this.currentPath) {
+          touchMoved = true;
+          const pt = this._clientToPdfPt(e.touches[0].clientX, e.touches[0].clientY);
           this.currentPath.points.push({ xPt: pt.xPt, yPt: pt.yPt });
-          this._redrawStrokeOverlay();
+          this._redrawOverlays();
           e.preventDefault();
+          return;
+        }
+
+        if (e.touches.length === 1) {
+          touchMoved = true;
         }
       },
       { passive: false }
@@ -192,57 +300,64 @@ export class PdfEditorController {
         return;
       }
 
-      if (!this.drawMode && e.changedTouches.length === 1) {
+      if (!this.drawMode && !touchMoved && e.changedTouches.length === 1) {
         const touch = e.changedTouches[0];
-        const pt = clientToPdfPt(touch.clientX, touch.clientY);
-        this.selectedX = pt.xPt;
-        this.selectedY = pt.yPt;
-        if (this.onTapCoords) {
-          this.onTapCoords({ x: pt.xPt, y: pt.yPt });
-        }
-
-        const now = Date.now();
-        if (now - lastTapTime < 280) {
-          this.scale = this.scale < 1.8 ? +(this.scale + 0.6).toFixed(2) : 1.15;
-          await this.renderPage();
-        }
-        lastTapTime = now;
+        const pt = this._clientToPdfPt(touch.clientX, touch.clientY);
+        const hitLine = this._findLineAtPt(pt.xPt, pt.yPt);
+        this.openLineEditorAt(hitLine, pt.xPt, pt.yPt);
       }
     });
 
-    // Also allow mouse click on desktop/emulator to pick exact X/Y coordinates
     this.canvas.addEventListener('click', (e) => {
       if (this.drawMode) return;
-      const pt = clientToPdfPt(e.clientX, e.clientY);
-      this.selectedX = pt.xPt;
-      this.selectedY = pt.yPt;
-      if (this.onTapCoords) {
-        this.onTapCoords({ x: pt.xPt, y: pt.yPt });
-      }
+      const pt = this._clientToPdfPt(e.clientX, e.clientY);
+      const hitLine = this._findLineAtPt(pt.xPt, pt.yPt);
+      this.openLineEditorAt(hitLine, pt.xPt, pt.yPt);
     });
   }
 
-  _redrawStrokeOverlay() {
-    if (!this.drawPaths.length) return;
-    const scaleX = (this.canvas.width / (window.devicePixelRatio || 1)) / this.lastPageWidthPt;
-    const scaleY = (this.canvas.height / (window.devicePixelRatio || 1)) / this.lastPageHeightPt;
+  _redrawOverlays() {
+    const cssWidth = this.canvas.width / (window.devicePixelRatio || 1);
+    const cssHeight = this.canvas.height / (window.devicePixelRatio || 1);
+    const scaleX = cssWidth / this.lastPageWidthPt;
+    const scaleY = cssHeight / this.lastPageHeightPt;
 
-    for (const path of this.drawPaths) {
-      if (!path.points.length) continue;
-      this.ctx.save();
-      this.ctx.strokeStyle = path.color;
-      this.ctx.lineWidth = path.width * scaleX;
-      this.ctx.lineCap = 'round';
-      this.ctx.lineJoin = 'round';
-      this.ctx.beginPath();
-      path.points.forEach((p, idx) => {
-        const cx = p.xPt * scaleX;
-        const cy = (this.lastPageHeightPt - p.yPt) * scaleY;
-        if (idx === 0) this.ctx.moveTo(cx, cy);
-        else this.ctx.lineTo(cx, cy);
-      });
-      this.ctx.stroke();
-      this.ctx.restore();
+    if (this.showLineGuides && this.pageTextLines.length) {
+      for (const ln of this.pageTextLines) {
+        const isSelected = this.activeLine && this.activeLine === ln;
+        const bx = ln.xPt * scaleX;
+        const by = (this.lastPageHeightPt - (ln.yPt + ln.heightPt)) * scaleY;
+        const bw = Math.max(12, ln.widthPt * scaleX);
+        const bh = Math.max(12, ln.heightPt * scaleY);
+
+        this.ctx.save();
+        this.ctx.strokeStyle = isSelected ? '#22c55e' : 'rgba(59, 130, 246, 0.25)';
+        this.ctx.fillStyle = isSelected ? 'rgba(34, 197, 94, 0.14)' : 'rgba(59, 130, 246, 0.02)';
+        this.ctx.lineWidth = isSelected ? 2 : 1;
+        this.ctx.fillRect(bx, by, bw, bh);
+        this.ctx.strokeRect(bx, by, bw, bh);
+        this.ctx.restore();
+      }
+    }
+
+    if (this.drawPaths.length) {
+      for (const path of this.drawPaths) {
+        if (!path.points.length) continue;
+        this.ctx.save();
+        this.ctx.strokeStyle = path.color;
+        this.ctx.lineWidth = path.width * scaleX;
+        this.ctx.lineCap = 'round';
+        this.ctx.lineJoin = 'round';
+        this.ctx.beginPath();
+        path.points.forEach((p, idx) => {
+          const cx = p.xPt * scaleX;
+          const cy = (this.lastPageHeightPt - p.yPt) * scaleY;
+          if (idx === 0) this.ctx.moveTo(cx, cy);
+          else this.ctx.lineTo(cx, cy);
+        });
+        this.ctx.stroke();
+        this.ctx.restore();
+      }
     }
   }
 
@@ -285,7 +400,6 @@ export class PdfEditorController {
     try {
       return await PDFDocument.load(this.pdfBytes, { ignoreEncryption: true });
     } catch (_) {
-      // Fallback for non-standard/corrupt XRef external PDFs: rebuild clean editable pages from rendered high-res canvases
       const rebuilt = await PDFDocument.create();
       for (let p = 1; p <= this.pdfJsDoc.numPages; p++) {
         const page = await this.pdfJsDoc.getPage(p);
@@ -305,6 +419,67 @@ export class PdfEditorController {
     }
   }
 
+  async _extractCurrentPageLines(page, baseViewport) {
+    try {
+      const textContent = await page.getTextContent();
+      const rawItems = [];
+      for (const raw of textContent.items || []) {
+        if (!raw || !raw.str || !raw.str.trim()) continue;
+        const tr = raw.transform || [12, 0, 0, 12, 50, 700];
+        const tx = pdfjsLib.Util.transform(baseViewport.transform, tr);
+        const fontHeightPx = Math.max(8, Math.hypot(tx[2], tx[3]) || raw.height || 12);
+        const widthPx = Math.max(10, raw.width || raw.str.length * (fontHeightPx * 0.5));
+        const topPx = tx[5] - fontHeightPx * 0.85;
+        const leftPx = tx[4];
+
+        rawItems.push({
+          str: raw.str,
+          xPt: Math.max(0, leftPx),
+          yPt: Math.max(0, baseViewport.height - (topPx + fontHeightPx)),
+          widthPt: Math.max(12, widthPx),
+          heightPt: Math.max(12, fontHeightPx * 1.15),
+          fontSizePt: fontHeightPx
+        });
+      }
+
+      // Group items on the same horizontal line (yPt within 6pt) left-to-right
+      rawItems.sort((a, b) => (Math.abs(b.yPt - a.yPt) > 6 ? b.yPt - a.yPt : a.xPt - b.xPt));
+      const groupedLines = [];
+      for (const item of rawItems) {
+        let targetLine = null;
+        for (const g of groupedLines) {
+          if (Math.abs(g.yPt - item.yPt) <= 6) {
+            targetLine = g;
+            break;
+          }
+        }
+        if (!targetLine) {
+          groupedLines.push({
+            text: item.str,
+            xPt: item.xPt,
+            yPt: item.yPt,
+            rightPt: item.xPt + item.widthPt,
+            widthPt: item.widthPt,
+            heightPt: item.heightPt,
+            fontSizePt: item.fontSizePt
+          });
+        } else {
+          const gap = item.xPt - targetLine.rightPt;
+          const spacer = gap > 2.5 && !targetLine.text.endsWith(' ') && !item.str.startsWith(' ') ? ' ' : '';
+          targetLine.text += spacer + item.str;
+          targetLine.xPt = Math.min(targetLine.xPt, item.xPt);
+          targetLine.rightPt = Math.max(targetLine.rightPt, item.xPt + item.widthPt);
+          targetLine.widthPt = Math.max(16, targetLine.rightPt - targetLine.xPt);
+          targetLine.heightPt = Math.max(targetLine.heightPt, item.heightPt);
+          targetLine.fontSizePt = Math.max(targetLine.fontSizePt, item.fontSizePt);
+        }
+      }
+      this.pageTextLines = groupedLines;
+    } catch (_) {
+      this.pageTextLines = [];
+    }
+  }
+
   async loadBytes(bytes) {
     this.pdfBytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     const loadingTask = pdfjsLib.getDocument({ data: this.pdfBytes.slice() });
@@ -312,6 +487,7 @@ export class PdfEditorController {
     this.totalPages = this.pdfJsDoc.numPages;
     if (this.currentPage > this.totalPages) this.currentPage = this.totalPages;
     if (this.currentPage < 1) this.currentPage = 1;
+    this.activeLine = null;
     await this.renderPage();
   }
 
@@ -321,6 +497,8 @@ export class PdfEditorController {
     const baseViewport = page.getViewport({ scale: 1.0 });
     this.lastPageWidthPt = baseViewport.width;
     this.lastPageHeightPt = baseViewport.height;
+
+    await this._extractCurrentPageLines(page, baseViewport);
 
     const viewport = page.getViewport({ scale: this.scale });
     const dpr = window.devicePixelRatio || 1;
@@ -332,7 +510,7 @@ export class PdfEditorController {
 
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     await page.render({ canvasContext: this.ctx, viewport }).promise;
-    this._redrawStrokeOverlay();
+    this._redrawOverlays();
     this.pageInfoEl.textContent = `${this.currentPage} / ${this.totalPages}`;
   }
 
@@ -340,6 +518,7 @@ export class PdfEditorController {
     if (this.currentPage > 1) {
       this.currentPage--;
       this.drawPaths = [];
+      this.activeLine = null;
       await this.renderPage();
     }
   }
@@ -348,6 +527,7 @@ export class PdfEditorController {
     if (this.currentPage < this.totalPages) {
       this.currentPage++;
       this.drawPaths = [];
+      this.activeLine = null;
       await this.renderPage();
     }
   }
@@ -362,43 +542,54 @@ export class PdfEditorController {
     await this.renderPage();
   }
 
-  async addTextToCurrentPage({ text, x, y, size, color, coverBg = false, coverWidth = 180, coverHeight = 28 }) {
-    if (!this.pdfBytes || !text) return;
+  // Commit inline line edit: erases/masks old line cleanly and writes the updated line in place
+  async commitLineEdit({ text, x, y, width, height, fontSize, color = '#0f172a' }) {
+    if (!this.pdfBytes) return;
     const doc = await this._loadEditableDoc();
     const page = doc.getPage(this.currentPage - 1);
-    const posX = Number(x) || this.selectedX || 50;
-    const posY = Number(y) || this.selectedY || 700;
-    const fontSize = Number(size) || 16;
 
-    if (coverBg) {
-      page.drawRectangle({
-        x: Math.max(0, posX - 2),
-        y: Math.max(0, posY - 6),
-        width: Number(coverWidth) || 180,
-        height: Number(coverHeight) || Math.max(24, fontSize + 10),
-        color: rgb(1, 1, 1)
+    const posX = Number(x != null ? x : this.selectedX) || 50;
+    const posY = Number(y != null ? y : this.selectedY) || 700;
+    const fSize = Number(fontSize || this.selectedFontSize) || 14;
+    const oldW = Number(width || this.selectedWidth) || 160;
+    const oldH = Number(height || this.selectedHeight) || Math.max(18, fSize + 4);
+
+    // Mask out old line area cleanly with white
+    page.drawRectangle({
+      x: Math.max(0, posX - 2),
+      y: Math.max(0, posY - 2),
+      width: oldW + 6,
+      height: oldH + 4,
+      color: rgb(1, 1, 1)
+    });
+
+    const trimmed = String(text || '');
+    if (trimmed.trim().length > 0) {
+      const { pngBytes, widthPt, heightPt } = await renderUnicodeLineToPngBytes({
+        text: trimmed,
+        fontSize: fSize,
+        color,
+        bgColor: '#ffffff',
+        minWidthPt: oldW,
+        minHeightPt: oldH
+      });
+      const embeddedPng = await doc.embedPng(pngBytes);
+      page.drawImage(embeddedPng, {
+        x: Math.max(0, posX - 1),
+        y: Math.max(0, posY - 1),
+        width: widthPt,
+        height: heightPt
       });
     }
 
-    // Use Unicode high-DPI PNG stamping so Hindi/Devanagari & any language text works cleanly on ALL PDFs
-    const { pngBytes, widthPt, heightPt } = await renderUnicodeTextToPngBytes({
-      text,
-      fontSize,
-      color: color || '#1e293b',
-      bgColor: coverBg ? '#ffffff' : ''
-    });
-
-    const embeddedPng = await doc.embedPng(pngBytes);
-    page.drawImage(embeddedPng, {
-      x: posX,
-      y: Math.max(0, posY - heightPt * 0.25),
-      width: widthPt,
-      height: heightPt
-    });
-
+    this.activeLine = null;
     const updated = await doc.save();
     await this.loadBytes(updated);
     if (this.onBytesUpdated) this.onBytesUpdated(updated);
+  }
+
+  async addTextToCurrentPage(opts) {
+    return this.commitLineEdit(opts);
   }
 
   async addImageToCurrentPage({ imageBytes, mimeType, x, y, width, height }) {
