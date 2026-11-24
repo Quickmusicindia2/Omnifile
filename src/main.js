@@ -51,6 +51,7 @@ const toastEl = document.getElementById('toast');
 // Toast helper
 let toastTimer = null;
 function showToast(msg) {
+  if (!toastEl) return;
   toastEl.textContent = msg;
   toastEl.classList.remove('hidden');
   clearTimeout(toastTimer);
@@ -74,105 +75,9 @@ const csvEditor = new CsvEditorController(
   }
 );
 
-// Find & Replace
-const findBar = document.getElementById('find-bar');
-const findInput = document.getElementById('find-input');
-const replaceInput = document.getElementById('replace-input');
-
-document.getElementById('btn-find').addEventListener('click', () => {
-  findBar.classList.toggle('hidden');
-  if (!findBar.classList.contains('hidden')) findInput.focus();
-});
-document.getElementById('btn-find-close').addEventListener('click', () => {
-  findBar.classList.add('hidden');
-});
-document.getElementById('btn-find-next').addEventListener('click', () => {
-  if (!codeEditor.findNext(findInput.value)) showToast('No match found');
-});
-document.getElementById('btn-replace-one').addEventListener('click', () => {
-  codeEditor.replaceOne(findInput.value, replaceInput.value);
-});
-document.getElementById('btn-replace-all').addEventListener('click', () => {
-  const count = codeEditor.replaceAll(findInput.value, replaceInput.value);
-  showToast(`Replaced ${count} occurrence(s)`);
-});
-
-// Copy Full Code / Text to Clipboard
-async function copyTextToClipboard(text) {
-  if (navigator.clipboard && window.isSecureContext) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (_) {
-      // Fall back to execCommand below
-    }
-  }
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  ta.setAttribute('readonly', '');
-  ta.style.position = 'fixed';
-  ta.style.top = '-9999px';
-  ta.style.left = '-9999px';
-  document.body.appendChild(ta);
-  ta.focus();
-  ta.select();
-  ta.setSelectionRange(0, text.length);
-  let copied = false;
-  try {
-    copied = document.execCommand('copy');
-  } catch (_) {
-    copied = false;
-  }
-  ta.remove();
-  return copied;
-}
-
-const btnCopyCode = document.getElementById('btn-copy-code');
-btnCopyCode.addEventListener('click', async () => {
-  if (activeFile.isBinary) {
-    showToast('Binary PDF cannot be copied as text');
-    return;
-  }
-  const fullText = codeEditor.getValue();
-  if (!fullText) {
-    showToast('Nothing to copy — file is empty');
-    return;
-  }
-  const ok = await copyTextToClipboard(fullText);
-  if (ok) {
-    const orig = btnCopyCode.textContent;
-    btnCopyCode.textContent = '✓ Copied';
-    showToast(`Copied all ${fullText.length} characters to clipboard`);
-    setTimeout(() => {
-      btnCopyCode.textContent = orig;
-    }, 1600);
-  } else {
-    showToast('Failed to copy to clipboard');
-  }
-});
-
-// Word Wrap & Theme
-document.getElementById('btn-wrap').addEventListener('click', () => {
-  const wrapped = codeEditor.toggleWrap();
-  showToast(wrapped ? 'Word wrap ON' : 'Word wrap OFF');
-});
-document.getElementById('btn-theme').addEventListener('click', () => {
-  isDarkTheme = !isDarkTheme;
-  document.body.classList.toggle('light-theme', !isDarkTheme);
-  codeEditor.toggleTheme(isDarkTheme);
-});
-
-// CSV Toolbar
-document.getElementById('csv-add-row').addEventListener('click', () => csvEditor.addRow());
-document.getElementById('csv-add-col').addEventListener('click', () => csvEditor.addColumn());
-document.getElementById('csv-del-row').addEventListener('click', () => csvEditor.deleteLastRow());
-document.getElementById('csv-filter').addEventListener('input', (e) => csvEditor.setFilter(e.target.value));
-
-// PDF Inline Line Editor, Pinch Zoom & Local Storage Save
 const pdfTapCoordsEl = document.getElementById('pdf-tap-coords');
 const pdfInlineBar = document.getElementById('pdf-inline-line-bar');
 const pdfInlineInput = document.getElementById('pdf-inline-line-input');
-
 let currentEditingLineMeta = null;
 
 const pdfEditor = new PdfEditorController(
@@ -213,19 +118,290 @@ const pdfEditor = new PdfEditorController(
   }
 );
 
-document.getElementById('pdf-prev').addEventListener('click', () => {
+function switchMode(mode) {
+  currentMode = mode;
+  modeTabs.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.mode === mode);
+  });
+  Object.entries(panes).forEach(([key, el]) => {
+    if (el) el.classList.toggle('active', key === mode);
+  });
+
+  const category = detectFileCategory(activeFile.name);
+  if (mode === 'preview') {
+    renderPreview(previewFrame, codeEditor.getValue(), category, activeFile.name);
+  } else if (mode === 'java') {
+    renderJavaViewer(document.getElementById('java-viewer-wrap'), codeEditor.getValue());
+  } else if (mode === 'table') {
+    csvEditor.load(codeEditor.getValue(), getExtension(activeFile.name) === 'tsv');
+  }
+}
+
+async function openFileRecord(record) {
+  if (!record || !record.name) return;
+  activeFile = record;
+  if (elFilename) elFilename.textContent = record.name;
+  if (elBadge) elBadge.textContent = getExtension(record.name).toUpperCase();
+
+  const modes = getAvailableModes(record.name);
+  modeTabs.forEach((btn) => {
+    btn.classList.toggle('hidden', !modes.includes(btn.dataset.mode));
+  });
+
+  if (record.isBinary || detectFileCategory(record.name) === 'pdf') {
+    switchMode('pdf');
+    await pdfEditor.loadBytes(record.content);
+  } else {
+    const fileContent = typeof record.content === 'string' && record.content.length > 0
+      ? record.content
+      : getTemplateContent(getExtension(record.name));
+    activeFile.content = fileContent;
+    codeEditor.setDocument(fileContent, record.name);
+    if (modes.includes('table')) {
+      switchMode('table');
+    } else {
+      switchMode('code');
+    }
+  }
+
+  await saveWorkspaceFile(activeFile);
+  await refreshFileDrawer();
+}
+
+async function refreshFileDrawer() {
+  const listEl = document.getElementById('file-list');
+  if (!listEl) return;
+  const files = await listWorkspaceFiles();
+  listEl.innerHTML = '';
+
+  files.forEach((f) => {
+    const li = document.createElement('li');
+    li.className = `file-item ${f.name === activeFile.name ? 'active' : ''}`;
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'file-item-name';
+    nameSpan.textContent = f.name;
+    li.appendChild(nameSpan);
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'icon-btn sm';
+    delBtn.textContent = '🗑';
+    delBtn.title = 'Remove from workspace';
+    delBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      await deleteWorkspaceFile(f.name);
+      await refreshFileDrawer();
+      showToast(`Removed ${f.name}`);
+    });
+    li.appendChild(delBtn);
+
+    li.addEventListener('click', async () => {
+      await openFileRecord(f);
+      document.getElementById('file-drawer')?.classList.add('hidden');
+    });
+
+    listEl.appendChild(li);
+  });
+}
+
+// Mode tab clicks
+modeTabs.forEach((btn) => {
+  btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+});
+
+// Drawer controls
+document.getElementById('btn-drawer')?.addEventListener('click', async () => {
+  await refreshFileDrawer();
+  document.getElementById('file-drawer')?.classList.remove('hidden');
+});
+document.getElementById('btn-drawer-close')?.addEventListener('click', () => {
+  document.getElementById('file-drawer')?.classList.add('hidden');
+});
+document.getElementById('drawer-backdrop')?.addEventListener('click', () => {
+  document.getElementById('file-drawer')?.classList.add('hidden');
+});
+
+// Open file from device storage
+document.getElementById('btn-open-file')?.addEventListener('click', () => {
+  if (!nativeFileInput) return;
+  nativeFileInput.value = '';
+  nativeFileInput.click();
+});
+
+nativeFileInput?.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  const isPdf = getExtension(file.name) === 'pdf';
+  if (isPdf) {
+    const buf = await file.arrayBuffer();
+    await openFileRecord({
+      name: file.name,
+      content: new Uint8Array(buf),
+      isBinary: true
+    });
+  } else {
+    const text = await file.text();
+    await openFileRecord({
+      name: file.name,
+      content: text,
+      isBinary: false
+    });
+  }
+  showToast(`Opened ${file.name}`);
+});
+
+// Save / Download to device storage
+document.getElementById('btn-download')?.addEventListener('click', async () => {
+  const content = activeFile.isBinary ? activeFile.content : codeEditor.getValue();
+  const res = await downloadToDevice(activeFile.name, content, activeFile.isBinary);
+  showToast(res.message);
+});
+
+// New File Modal
+const newModal = document.getElementById('modal-new-file');
+const newNameInput = document.getElementById('new-file-name');
+const newTemplateSelect = document.getElementById('new-file-template');
+
+document.getElementById('btn-new-file')?.addEventListener('click', () => {
+  if (newNameInput) newNameInput.value = '';
+  newModal?.classList.remove('hidden');
+});
+
+document.getElementById('btn-new-cancel')?.addEventListener('click', () => {
+  newModal?.classList.add('hidden');
+});
+
+document.getElementById('btn-new-confirm')?.addEventListener('click', async () => {
+  const tpl = newTemplateSelect ? newTemplateSelect.value : 'txt';
+  let name = newNameInput ? newNameInput.value.trim() : '';
+  if (!name) {
+    name = `untitled.${tpl}`;
+  } else if (!name.includes('.')) {
+    name = `${name}.${tpl}`;
+  }
+
+  newModal?.classList.add('hidden');
+
+  if (getExtension(name) === 'pdf') {
+    const pdfBytes = await createBlankPdfBytes();
+    await openFileRecord({ name, content: pdfBytes, isBinary: true });
+  } else {
+    const content = getTemplateContent(tpl);
+    await openFileRecord({ name, content, isBinary: false });
+    switchMode('code');
+  }
+  showToast(`Created ${name}`);
+});
+
+// Find & Replace
+const findBar = document.getElementById('find-bar');
+const findInput = document.getElementById('find-input');
+const replaceInput = document.getElementById('replace-input');
+
+document.getElementById('btn-find')?.addEventListener('click', () => {
+  findBar?.classList.toggle('hidden');
+  if (findBar && !findBar.classList.contains('hidden')) findInput?.focus();
+});
+document.getElementById('btn-find-close')?.addEventListener('click', () => {
+  findBar?.classList.add('hidden');
+});
+document.getElementById('btn-find-next')?.addEventListener('click', () => {
+  if (!codeEditor.findNext(findInput?.value || '')) showToast('No match found');
+});
+document.getElementById('btn-replace-one')?.addEventListener('click', () => {
+  codeEditor.replaceOne(findInput?.value || '', replaceInput?.value || '');
+});
+document.getElementById('btn-replace-all')?.addEventListener('click', () => {
+  const count = codeEditor.replaceAll(findInput?.value || '', replaceInput?.value || '');
+  showToast(`Replaced ${count} occurrence(s)`);
+});
+
+// Copy Full Code / Text to Clipboard
+async function copyTextToClipboard(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {
+      // Fallback below
+    }
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.top = '-9999px';
+  ta.style.left = '-9999px';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch (_) {
+    copied = false;
+  }
+  ta.remove();
+  return copied;
+}
+
+const btnCopyCode = document.getElementById('btn-copy-code');
+btnCopyCode?.addEventListener('click', async () => {
+  if (activeFile.isBinary) {
+    showToast('Binary PDF cannot be copied as text');
+    return;
+  }
+  const fullText = codeEditor.getValue();
+  if (!fullText) {
+    showToast('Nothing to copy — file is empty');
+    return;
+  }
+  const ok = await copyTextToClipboard(fullText);
+  if (ok) {
+    const orig = btnCopyCode.textContent;
+    btnCopyCode.textContent = '✓ Copied';
+    showToast(`Copied all ${fullText.length} characters to clipboard`);
+    setTimeout(() => {
+      btnCopyCode.textContent = orig;
+    }, 1600);
+  } else {
+    showToast('Failed to copy to clipboard');
+  }
+});
+
+// Word Wrap & Theme
+document.getElementById('btn-wrap')?.addEventListener('click', () => {
+  const wrapped = codeEditor.toggleWrap();
+  showToast(wrapped ? 'Word wrap ON' : 'Word wrap OFF');
+});
+document.getElementById('btn-theme')?.addEventListener('click', () => {
+  isDarkTheme = !isDarkTheme;
+  document.body.classList.toggle('light-theme', !isDarkTheme);
+  codeEditor.toggleTheme(isDarkTheme);
+});
+
+// CSV Toolbar
+document.getElementById('csv-add-row')?.addEventListener('click', () => csvEditor.addRow());
+document.getElementById('csv-add-col')?.addEventListener('click', () => csvEditor.addColumn());
+document.getElementById('csv-del-row')?.addEventListener('click', () => csvEditor.deleteLastRow());
+document.getElementById('csv-filter')?.addEventListener('input', (e) => csvEditor.setFilter(e.target.value));
+
+// PDF Inline Line Editor, Pinch Zoom & Local Storage Save
+document.getElementById('pdf-prev')?.addEventListener('click', () => {
   pdfInlineBar?.classList.add('hidden');
   pdfEditor.prevPage();
 });
-document.getElementById('pdf-next').addEventListener('click', () => {
+document.getElementById('pdf-next')?.addEventListener('click', () => {
   pdfInlineBar?.classList.add('hidden');
   pdfEditor.nextPage();
 });
-document.getElementById('pdf-zoom-in').addEventListener('click', () => pdfEditor.zoomIn());
-document.getElementById('pdf-zoom-out').addEventListener('click', () => pdfEditor.zoomOut());
-document.getElementById('pdf-rotate').addEventListener('click', () => pdfEditor.rotateCurrentPage());
-document.getElementById('pdf-new-blank').addEventListener('click', () => pdfEditor.addBlankPage());
-document.getElementById('pdf-del-page').addEventListener('click', async () => {
+document.getElementById('pdf-zoom-in')?.addEventListener('click', () => pdfEditor.zoomIn());
+document.getElementById('pdf-zoom-out')?.addEventListener('click', () => pdfEditor.zoomOut());
+document.getElementById('pdf-rotate')?.addEventListener('click', () => pdfEditor.rotateCurrentPage());
+document.getElementById('pdf-new-blank')?.addEventListener('click', () => pdfEditor.addBlankPage());
+document.getElementById('pdf-del-page')?.addEventListener('click', async () => {
   const ok = await pdfEditor.deleteCurrentPage();
   if (!ok) showToast('Cannot delete the only page');
 });
@@ -235,7 +411,7 @@ document.getElementById('pdf-boxes-toggle')?.addEventListener('click', () => {
   showToast(shown ? 'PDF line guides shown' : 'PDF line guides hidden');
 });
 
-document.getElementById('pdf-add-text').addEventListener('click', () => {
+document.getElementById('pdf-add-text')?.addEventListener('click', () => {
   pdfEditor.openLineEditorAt(pdfEditor.activeLine || null);
 });
 
@@ -296,13 +472,13 @@ document.getElementById('btn-pdf-text-cancel')?.addEventListener('click', () => 
   pdfTextModal?.classList.add('hidden');
 });
 document.getElementById('btn-pdf-text-apply')?.addEventListener('click', async () => {
-  const text = document.getElementById('pdf-text-input').value.trim();
-  const x = document.getElementById('pdf-text-x').value;
-  const y = document.getElementById('pdf-text-y').value;
-  const size = document.getElementById('pdf-text-size').value;
-  const color = document.getElementById('pdf-text-color').value;
-  const coverWidth = document.getElementById('pdf-cover-w').value;
-  const coverHeight = document.getElementById('pdf-cover-h').value;
+  const text = document.getElementById('pdf-text-input')?.value.trim() || '';
+  const x = document.getElementById('pdf-text-x')?.value;
+  const y = document.getElementById('pdf-text-y')?.value;
+  const size = document.getElementById('pdf-text-size')?.value;
+  const color = document.getElementById('pdf-text-color')?.value;
+  const coverWidth = document.getElementById('pdf-cover-w')?.value;
+  const coverHeight = document.getElementById('pdf-cover-h')?.value;
   pdfTextModal?.classList.add('hidden');
   if (text) {
     try {
@@ -334,9 +510,9 @@ document.getElementById('btn-pdf-img-apply')?.addEventListener('click', async ()
     showToast('Please select an image first');
     return;
   }
-  const x = document.getElementById('pdf-img-x').value;
-  const y = document.getElementById('pdf-img-y').value;
-  const width = document.getElementById('pdf-img-w').value;
+  const x = document.getElementById('pdf-img-x')?.value;
+  const y = document.getElementById('pdf-img-y')?.value;
+  const width = document.getElementById('pdf-img-w')?.value;
   pdfImgModal?.classList.add('hidden');
   try {
     const buf = await file.arrayBuffer();
@@ -396,116 +572,30 @@ const aiCodeOutput = document.getElementById('ai-code-output');
 let lastAiGeneratedCode = '';
 let lastAiSuggestedExt = 'txt';
 
-document.getElementById('btn-ai-agent').addEventListener('click', () => {
+document.getElementById('btn-ai-agent')?.addEventListener('click', () => {
   const cfg = getSavedAiConfig();
-  aiApiKeyInput.value = cfg.apiKey;
-  aiModelSelect.value = cfg.model;
-  aiModal.classList.remove('hidden');
-  aiPromptInput.focus();
+  if (aiApiKeyInput) aiApiKeyInput.value = cfg.apiKey;
+  if (aiModelSelect) aiModelSelect.value = cfg.model;
+  aiModal?.classList.remove('hidden');
+  aiPromptInput?.focus();
 });
 
-document.getElementById('btn-ai-close').addEventListener('click', () => {
-  aiModal.classList.add('hidden');
+document.getElementById('btn-ai-close')?.addEventListener('click', () => {
+  aiModal?.classList.add('hidden');
 });
 
-document.getElementById('btn-ai-settings-toggle').addEventListener('click', () => {
-  aiSettingsBox.classList.toggle('hidden');
+document.getElementById('btn-ai-settings-toggle')?.addEventListener('click', () => {
+  aiSettingsBox?.classList.toggle('hidden');
 });
 
-document.getElementById('btn-ai-save-key').addEventListener('click', () => {
+document.getElementById('btn-ai-save-key')?.addEventListener('click', () => {
   saveAiConfig({
-    apiKey: aiApiKeyInput.value,
-    model: aiModelSelect.value
+    apiKey: aiApiKeyInput?.value || '',
+    model: aiModelSelect?.value || 'gemini-2.5-flash'
   });
-  aiSettingsBox.classList.add('hidden');
-  showToast(aiApiKeyInput.value.trim() ? 'Gemini API key saved!' : 'Switched to Offline AI mode');
+  aiSettingsBox?.classList.add('hidden');
+  showToast((aiApiKeyInput?.value || '').trim() ? 'Gemini API key saved!' : 'Switched to Offline AI mode');
 });
-
-btnAiRun.addEventListener('click', async () => {
-  const prompt = aiPromptInput.value.trim();
-  const action = aiActionSelect.value;
-  if (!prompt && action === 'generate') {
-    showToast('Please enter what code you want to generate');
-    return;
-  }
-
-  btnAiRun.disabled = true;
-  btnAiRun.textContent = '⏳ Thinking & Writing Code...';
-  try {
-    const res = await askCodingAgent({
-      prompt,
-      action,
-      language: aiLangSelect.value,
-      currentCode: activeFile.isBinary ? '' : codeEditor.getValue(),
-      filename: activeFile.name
-    });
-
-    lastAiGeneratedCode = res.code || '';
-    lastAiSuggestedExt = res.suggestedExt || 'txt';
-
-    aiResultBox.classList.remove('hidden');
-    aiExplanation.textContent = res.explanation || '';
-
-    if (lastAiGeneratedCode) {
-      aiCodeContainer.classList.remove('hidden');
-      aiCodeOutput.textContent = lastAiGeneratedCode;
-      updateAiMiniEmulator(lastAiGeneratedCode, lastAiSuggestedExt);
-    } else {
-      aiCodeContainer.classList.add('hidden');
-    }
-  } catch (err) {
-    showToast(err.message || 'AI Agent error');
-  } finally {
-    btnAiRun.disabled = false;
-    btnAiRun.textContent = 'Generate Code with AI';
-  }
-});
-
-document.getElementById('btn-ai-insert').addEventListener('click', () => {
-  if (!lastAiGeneratedCode) return;
-  if (activeFile.isBinary) {
-    showToast('Cannot insert code into a binary PDF');
-    return;
-  }
-  switchMode('code');
-  codeEditor.insertAtCursor('\n' + lastAiGeneratedCode + '\n');
-  aiModal.classList.add('hidden');
-  showToast('Inserted AI code at cursor');
-});
-
-document.getElementById('btn-ai-replace').addEventListener('click', async () => {
-  if (!lastAiGeneratedCode) return;
-  if (activeFile.isBinary) {
-    showToast('Cannot replace binary PDF with text');
-    return;
-  }
-  switchMode('code');
-  codeEditor.setDocument(lastAiGeneratedCode, activeFile.name);
-  activeFile.content = lastAiGeneratedCode;
-  await saveWorkspaceFile(activeFile);
-  aiModal.classList.add('hidden');
-  showToast(`Replaced ${activeFile.name} with AI code`);
-});
-
-document.getElementById('btn-ai-newfile').addEventListener('click', async () => {
-  if (!lastAiGeneratedCode) return;
-  const newName = `ai_generated_${Date.now().toString().slice(-4)}.${lastAiSuggestedExt}`;
-  await openFileRecord({
-    name: newName,
-    content: lastAiGeneratedCode,
-    isBinary: false
-  });
-  switchMode('code');
-  aiModal.classList.add('hidden');
-  showToast(`Created & opened ${newName}`);
-});
-
-document.getElementById('btn-ai-copy').addEventListener('click', async () => {
-  if (!lastAiGeneratedCode) return;
-  const ok = await copyTextToClipboard(lastAiGeneratedCode);
-  showToast(ok ? 'AI code copied to clipboard' : 'Copy failed');
-});
-
 
 const aiMiniEmulator = document.getElementById('ai-mini-emulator');
 const aiEmuTitle = document.getElementById('ai-emu-title');
@@ -522,20 +612,20 @@ function updateAiMiniEmulator(code, ext) {
   if (!aiEmuFrame || !code) return;
   const cleanExt = (ext || 'txt').toLowerCase();
   if (cleanExt === 'html' || cleanExt === 'htm' || cleanExt === 'svg') {
-    aiEmuTitle.textContent = 'Mini Live Screen • HTML/UI Preview';
+    if (aiEmuTitle) aiEmuTitle.textContent = 'Mini Live Screen • HTML/UI Preview';
     aiEmuFrame.srcdoc = code;
   } else if (cleanExt === 'css') {
-    aiEmuTitle.textContent = 'Mini Live Screen • CSS Style Preview';
+    if (aiEmuTitle) aiEmuTitle.textContent = 'Mini Live Screen • CSS Style Preview';
     aiEmuFrame.srcdoc =
       '<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
       code +
       '</style></head><body><div class="container"><h3>CSS Live Preview</h3><p>Sample UI element styled with your CSS.</p><button class="btn-primary">Action Button</button></div></body></html>';
   } else {
-    aiEmuTitle.textContent = 'Mini Live Screen • ' + cleanExt.toUpperCase() + ' Runner';
+    if (aiEmuTitle) aiEmuTitle.textContent = 'Mini Live Screen • ' + cleanExt.toUpperCase() + ' Runner';
     const runnerScript =
       cleanExt === 'js' || cleanExt === 'mjs' || cleanExt === 'jsx'
         ? '<script>try { ' +
-          code.replace(/<\/script>/gi, '<\/script>') +
+          code.replace(/<\/script>/gi, '<\\/script>') +
           ' } catch (e) { console.error(e); }</script>'
         : '';
     aiEmuFrame.srcdoc =
@@ -558,20 +648,104 @@ function updateAiMiniEmulator(code, ext) {
   }
 }
 
-document.getElementById('btn-ai-toggle-emu').addEventListener('click', () => {
-  aiMiniEmulator.classList.toggle('hidden');
-  if (!aiMiniEmulator.classList.contains('hidden') && lastAiGeneratedCode) {
+document.getElementById('btn-ai-toggle-emu')?.addEventListener('click', () => {
+  aiMiniEmulator?.classList.toggle('hidden');
+  if (aiMiniEmulator && !aiMiniEmulator.classList.contains('hidden') && lastAiGeneratedCode) {
     updateAiMiniEmulator(lastAiGeneratedCode, lastAiSuggestedExt);
   }
 });
 
-document.getElementById('btn-ai-emu-refresh').addEventListener('click', () => {
+document.getElementById('btn-ai-emu-refresh')?.addEventListener('click', () => {
   if (lastAiGeneratedCode) {
     updateAiMiniEmulator(lastAiGeneratedCode, lastAiSuggestedExt);
     showToast('Mini screen reloaded');
   }
 });
 
+btnAiRun?.addEventListener('click', async () => {
+  const prompt = aiPromptInput ? aiPromptInput.value.trim() : '';
+  const action = aiActionSelect ? aiActionSelect.value : 'generate';
+  if (!prompt && action === 'generate') {
+    showToast('Please enter what code you want to generate');
+    return;
+  }
+
+  btnAiRun.disabled = true;
+  btnAiRun.textContent = '⏳ Thinking & Writing Code...';
+  try {
+    const res = await askCodingAgent({
+      prompt,
+      action,
+      language: aiLangSelect ? aiLangSelect.value : 'auto',
+      currentCode: activeFile.isBinary ? '' : codeEditor.getValue(),
+      filename: activeFile.name
+    });
+
+    lastAiGeneratedCode = res.code || '';
+    lastAiSuggestedExt = res.suggestedExt || 'txt';
+
+    aiResultBox?.classList.remove('hidden');
+    if (aiExplanation) aiExplanation.textContent = res.explanation || '';
+
+    if (lastAiGeneratedCode) {
+      aiCodeContainer?.classList.remove('hidden');
+      if (aiCodeOutput) aiCodeOutput.textContent = lastAiGeneratedCode;
+      updateAiMiniEmulator(lastAiGeneratedCode, lastAiSuggestedExt);
+    } else {
+      aiCodeContainer?.classList.add('hidden');
+    }
+  } catch (err) {
+    showToast(err.message || 'AI Agent error');
+  } finally {
+    btnAiRun.disabled = false;
+    btnAiRun.textContent = 'Generate Code with AI';
+  }
+});
+
+document.getElementById('btn-ai-insert')?.addEventListener('click', () => {
+  if (!lastAiGeneratedCode) return;
+  if (activeFile.isBinary) {
+    showToast('Cannot insert code into a binary PDF');
+    return;
+  }
+  switchMode('code');
+  codeEditor.insertAtCursor('\n' + lastAiGeneratedCode + '\n');
+  aiModal?.classList.add('hidden');
+  showToast('Inserted AI code at cursor');
+});
+
+document.getElementById('btn-ai-replace')?.addEventListener('click', async () => {
+  if (!lastAiGeneratedCode) return;
+  if (activeFile.isBinary) {
+    showToast('Cannot replace binary PDF with text');
+    return;
+  }
+  switchMode('code');
+  codeEditor.setDocument(lastAiGeneratedCode, activeFile.name);
+  activeFile.content = lastAiGeneratedCode;
+  await saveWorkspaceFile(activeFile);
+  aiModal?.classList.add('hidden');
+  showToast(`Replaced ${activeFile.name} with AI code`);
+});
+
+document.getElementById('btn-ai-newfile')?.addEventListener('click', async () => {
+  if (!lastAiGeneratedCode) return;
+  const newName = `ai_generated_${Date.now().toString().slice(-4)}.${lastAiSuggestedExt}`;
+  await openFileRecord({
+    name: newName,
+    content: lastAiGeneratedCode,
+    isBinary: false
+  });
+  switchMode('code');
+  aiModal?.classList.add('hidden');
+  showToast(`Created & opened ${newName}`);
+});
+
+document.getElementById('btn-ai-copy')?.addEventListener('click', async () => {
+  if (!lastAiGeneratedCode) return;
+  const ok = await copyTextToClipboard(lastAiGeneratedCode);
+  showToast(ok ? 'AI code copied to clipboard' : 'Copy failed');
+});
 
 // AI Studio Tabs (Android App Builder vs Code Assistant)
 const aiStudioTabs = document.querySelectorAll('.ai-studio-tab');
@@ -582,8 +756,8 @@ aiStudioTabs.forEach((tab) => {
   tab.addEventListener('click', () => {
     const target = tab.dataset.aiTab;
     aiStudioTabs.forEach((t) => t.classList.toggle('active', t === tab));
-    panelAppBuilder.classList.toggle('hidden', target !== 'appbuilder');
-    panelCodeAssist.classList.toggle('hidden', target !== 'code');
+    panelAppBuilder?.classList.toggle('hidden', target !== 'appbuilder');
+    panelCodeAssist?.classList.toggle('hidden', target !== 'code');
   });
 });
 
@@ -601,11 +775,11 @@ const abFileList = document.getElementById('ab-file-list');
 
 let lastBuiltAndroidProject = null;
 
-btnAbGenerate.addEventListener('click', async () => {
-  const appName = abAppName.value.trim() || 'My Android App';
-  const pkgName = abPkgName.value.trim() || 'com.omnifile.myapp';
-  const appLanguage = abLangSelect.value;
-  const description = abDescInput.value.trim() || 'Complete Android Studio mobile app';
+btnAbGenerate?.addEventListener('click', async () => {
+  const appName = abAppName?.value.trim() || 'My Android App';
+  const pkgName = abPkgName?.value.trim() || 'com.omnifile.myapp';
+  const appLanguage = abLangSelect?.value || 'java';
+  const description = abDescInput?.value.trim() || 'Complete Android Studio mobile app';
 
   btnAbGenerate.disabled = true;
   btnAbGenerate.textContent = '⏳ Building Android Studio Project...';
@@ -619,31 +793,33 @@ btnAbGenerate.addEventListener('click', async () => {
     });
     lastBuiltAndroidProject = project;
 
-    abResultBox.classList.remove('hidden');
-    abSummary.textContent = project.summary;
-    abEmuTitle.textContent = `Android Emulator • ${project.appName} (${project.language})`;
-    if (project.previewHtml) {
+    abResultBox?.classList.remove('hidden');
+    if (abSummary) abSummary.textContent = project.summary;
+    if (abEmuTitle) abEmuTitle.textContent = `Android Emulator • ${project.appName} (${project.language})`;
+    if (project.previewHtml && abEmuFrame) {
       abEmuFrame.srcdoc = project.previewHtml;
     }
 
-    abFileList.innerHTML = '';
-    project.files.forEach((fileObj) => {
-      const btn = document.createElement('button');
-      btn.className = 'ab-file-chip';
-      btn.textContent = fileObj.path;
-      btn.title = 'Open in Editor';
-      btn.addEventListener('click', async () => {
-        const shortName = fileObj.path.split('/').pop() || fileObj.path;
-        await openFileRecord({
-          name: shortName,
-          content: fileObj.content,
-          isBinary: false
+    if (abFileList) {
+      abFileList.innerHTML = '';
+      project.files.forEach((fileObj) => {
+        const btn = document.createElement('button');
+        btn.className = 'ab-file-chip';
+        btn.textContent = fileObj.path;
+        btn.title = 'Open in Editor';
+        btn.addEventListener('click', async () => {
+          const shortName = fileObj.path.split('/').pop() || fileObj.path;
+          await openFileRecord({
+            name: shortName,
+            content: fileObj.content,
+            isBinary: false
+          });
+          aiModal?.classList.add('hidden');
+          showToast(`Opened ${fileObj.path}`);
         });
-        aiModal.classList.add('hidden');
-        showToast(`Opened ${fileObj.path}`);
+        abFileList.appendChild(btn);
       });
-      abFileList.appendChild(btn);
-    });
+    }
 
     showToast(`Built ${project.files.length}-file Android Studio project!`);
   } catch (err) {
@@ -654,7 +830,7 @@ btnAbGenerate.addEventListener('click', async () => {
   }
 });
 
-document.getElementById('btn-ab-download-zip').addEventListener('click', async () => {
+document.getElementById('btn-ab-download-zip')?.addEventListener('click', async () => {
   if (!lastBuiltAndroidProject || !lastBuiltAndroidProject.files?.length) return;
   const zipBytes = buildProjectZipBytes(lastBuiltAndroidProject.files);
   const slug = lastBuiltAndroidProject.appName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'android-app';
@@ -663,7 +839,7 @@ document.getElementById('btn-ab-download-zip').addEventListener('click', async (
   showToast(res.message || `Exported ${zipName}`);
 });
 
-document.getElementById('btn-ab-load-workspace').addEventListener('click', async () => {
+document.getElementById('btn-ab-load-workspace')?.addEventListener('click', async () => {
   if (!lastBuiltAndroidProject || !lastBuiltAndroidProject.files?.length) return;
   let mainRecord = null;
   for (const f of lastBuiltAndroidProject.files) {
@@ -680,10 +856,9 @@ document.getElementById('btn-ab-load-workspace').addEventListener('click', async
     isBinary: false
   };
   await openFileRecord(target);
-  aiModal.classList.add('hidden');
+  aiModal?.classList.add('hidden');
   showToast(`Loaded ${lastBuiltAndroidProject.files.length} Android project files into workspace`);
 });
-
 
 // Top-right Three-Dot Menu (New, Open, Save)
 const btnMoreMenu = document.getElementById('btn-more-menu');
