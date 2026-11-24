@@ -44,6 +44,7 @@
       <div class="mode-tabs" id="mode-tabs">
         <button class="mode-tab active" data-mode="code">Code View</button>
         <button class="mode-tab" data-mode="preview">Preview</button>
+        <button class="mode-tab" data-mode="workflow">Workflow</button>
         <button class="mode-tab hidden" data-mode="java">Java Viewer</button>
         <button class="mode-tab hidden" data-mode="table">Table Grid</button>
         <button class="mode-tab hidden" data-mode="pdf">PDF Editor</button>
@@ -79,6 +80,11 @@
       <!-- Java Structure & Formatted Viewer Container (.java) -->
       <section id="view-java" class="pane">
         <div id="java-viewer-wrap" class="java-viewer-wrap"></div>
+      </section>
+
+      <!-- Workflow & Debug APK Builder Container -->
+      <section id="view-workflow" class="pane">
+        <div id="workflow-pane-wrap" class="workflow-pane-wrap"></div>
       </section>
 
       <!-- CSV Table Grid Container -->
@@ -300,27 +306,7 @@
 
           <button id="btn-ab-generate" class="pill-btn primary ai-run-btn">🚀 Build Complete Android Studio App</button>
 
-          <div id="ab-result-box" class="ai-result-box hidden">
-            <div id="ab-summary" class="ai-explanation"></div>
-
-            <!-- Live Android Emulator Screen for Generated App -->
-            <div class="ai-mini-emulator">
-              <div class="ai-emu-bar">
-                <span class="ai-emu-dot"></span>
-                <span id="ab-emu-title" class="ai-emu-title">Android Emulator • Live App Preview</span>
-              </div>
-              <iframe id="ab-emu-frame" class="ai-emu-frame" sandbox="allow-scripts" title="Android App Emulator"></iframe>
-            </div>
-
-            <div class="ai-code-actions">
-              <button id="btn-ab-download-zip" class="pill-btn sm primary">📦 Download Project (.zip)</button>
-              <button id="btn-ab-load-workspace" class="pill-btn sm">📂 Open All Files in Editor</button>
-            </div>
-
-            <div class="ab-files-label">Generated Android Studio Project Files (tap to inspect/edit):</div>
-            <div id="ab-file-list" class="ab-file-list"></div>
-          </div>
-        </div>
+                  </div>
 
         <!-- SECTION 2: Multi-Language Single-File Code Assistant -->
         <div id="ai-panel-code" class="ai-panel hidden">
@@ -364,16 +350,6 @@
                 <button id="btn-ai-newfile" class="pill-btn sm">📄 New File</button>
                 <button id="btn-ai-copy" class="pill-btn sm">📋 Copy</button>
                 <button id="btn-ai-toggle-emu" class="pill-btn sm">📱 Mini Screen</button>
-              </div>
-
-              <!-- Mini Live Emulator / Output Screen -->
-              <div id="ai-mini-emulator" class="ai-mini-emulator">
-                <div class="ai-emu-bar">
-                  <span class="ai-emu-dot"></span>
-                  <span id="ai-emu-title" class="ai-emu-title">Mini Live Screen (Emulator)</span>
-                  <button id="btn-ai-emu-refresh" class="icon-btn sm" title="Reload Mini Screen">↻</button>
-                </div>
-                <iframe id="ai-emu-frame" class="ai-emu-frame" sandbox="allow-scripts" title="AI Mini Emulator"></iframe>
               </div>
 
               <pre id="ai-code-output" class="ai-code-output"></pre>
