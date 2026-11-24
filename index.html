@@ -29,10 +29,13 @@
         </div>
       </div>
 
-      <div class="topbar-actions">
-        <button id="btn-new-file" class="pill-btn" title="New File">+ New</button>
-        <button id="btn-open-file" class="pill-btn" title="Open from Device Storage">Open</button>
-        <button id="btn-download" class="pill-btn primary" title="Save / Download to Storage">Save</button>
+      <div class="topbar-actions more-menu-wrap">
+        <button id="btn-more-menu" class="icon-btn" title="More Actions (New, Open, Save)" aria-label="More Actions" aria-expanded="false">⋮</button>
+        <div id="more-menu-dropdown" class="more-menu-dropdown hidden" role="menu">
+          <button id="btn-new-file" class="more-menu-item" role="menuitem" title="New File">+ New File</button>
+          <button id="btn-open-file" class="more-menu-item" role="menuitem" title="Open from Device Storage">📂 Open File</button>
+          <button id="btn-download" class="more-menu-item primary" role="menuitem" title="Save / Download to Storage">💾 Save File</button>
+        </div>
       </div>
     </header>
 
