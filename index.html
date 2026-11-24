@@ -11,9 +11,9 @@
   <div id="app">
     <!-- Top Header -->
     <header class="topbar">
-            <div class="topbar-left">
-        <div class="app-brand-mark" title="OmniFile Studio" aria-hidden="true">
-          <svg width="24" height="24" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <div class="topbar-left">
+        <button id="btn-drawer" class="app-brand-mark-btn" title="Saved Files & Storage" aria-label="Saved Files & Storage">
+          <svg width="26" height="26" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
             <rect width="64" height="64" rx="16" fill="#0f172a"/>
             <path d="M12 22c0-2.2 1.8-4 4-4h11l4 4h17c2.2 0 4 1.8 4 4v20c0 2.2-1.8 4-4 4H16c-2.2 0-4-1.8-4-4V22z" fill="#2563eb"/>
             <path d="M22 14h18v12H22z" fill="#f8fafc"/>
@@ -21,12 +21,8 @@
             <circle cx="25" cy="38" r="7.5" stroke="#ffffff" stroke-width="4"/>
             <path d="M34 44L48 30M48 30H40M48 30V38" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-        </div>
-        <button id="btn-drawer" class="icon-btn" title="Files & Storage" aria-label="Files">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/>
-          </svg>
         </button>
+        <button id="btn-ai-agent" class="pill-btn sm ai-btn" title="AI Coding Agent (All Languages)">✨ AI</button>
         <div class="file-meta">
           <span id="current-filename" class="filename">welcome.html</span>
           <span id="current-badge" class="badge">HTML</span>
@@ -34,7 +30,6 @@
       </div>
 
       <div class="topbar-actions">
-        <button id="btn-ai-agent" class="pill-btn ai-btn" title="AI Coding Agent (All Languages)">✨ AI</button>
         <button id="btn-new-file" class="pill-btn" title="New File">+ New</button>
         <button id="btn-open-file" class="pill-btn" title="Open from Device Storage">Open</button>
         <button id="btn-download" class="pill-btn primary" title="Save / Download to Storage">Save</button>
