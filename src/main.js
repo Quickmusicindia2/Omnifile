@@ -26,7 +26,7 @@ import {
   WorkflowPaneController,
   getGitHubWorkflowConfig
 } from './editors/workflowPane.js';
-import { buildDebugApkArchiveBytes } from './utils/apkBuilder.js';
+import { buildDebugProjectArchiveBytes } from './utils/apkBuilder.js';
 
 // State
 let activeFile = {
@@ -168,11 +168,11 @@ async function runDebugApkWorkflow(wfFiles = []) {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || 'omnifile-app';
-    const apkFileName = `${slug}-debug.apk`;
+    const apkFileName = `${slug}-debug-project.zip`;
     const pkgGuess = `com.omnifile.${slug.replace(/-/g, '')}`;
 
     workflowPane.addLog(`Packaging debug APK (${apkFileName}) with ${projectFiles.length} source file(s)...`);
-    const built = buildDebugApkArchiveBytes({
+    const built = buildDebugProjectArchiveBytes({
       appName: currentProjectName,
       packageName: pkgGuess,
       files: projectFiles
@@ -181,12 +181,12 @@ async function runDebugApkWorkflow(wfFiles = []) {
     const saveRes = await downloadToDevice(apkFileName, built.bytes, true);
     const checksumHex = built.checksum.toString(16).toUpperCase().padStart(8, '0');
 
-    workflowPane.setLastApkResult({
+    workflowPane.setLastBundleResult({
       fileName: apkFileName,
       checksumHex,
       location: saveRes.message || 'Saved to local storage'
     });
-    showToast(`Debug APK built & saved: ${apkFileName}`);
+    showToast(`Saved project ZIP: ${apkFileName}`);
   } catch (err) {
     workflowPane.setBuildingState(false, 'Debug APK build error: ' + (err && err.message ? err.message : 'Failed'));
     showToast('Debug APK build failed');
