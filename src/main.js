@@ -75,6 +75,10 @@ const csvEditor = new CsvEditorController(
 );
 
 const pdfTapCoordsEl = document.getElementById('pdf-tap-coords');
+const pdfSelectedBar = document.getElementById('pdf-selected-bar');
+const pdfSelectedTextEl = document.getElementById('pdf-selected-text');
+let pendingExistingPdfText = '';
+
 const pdfEditor = new PdfEditorController(
   document.getElementById('pdf-canvas'),
   document.getElementById('pdf-page-info'),
@@ -83,20 +87,55 @@ const pdfEditor = new PdfEditorController(
     await saveWorkspaceFile(activeFile);
     showToast('PDF updated');
   },
-  ({ x, y }) => {
+  ({ text, x, y, width, height, fontSize, isExistingText, openModal }) => {
     if (pdfTapCoordsEl) {
-      pdfTapCoordsEl.textContent = `Tap: X=${x}, Y=${y}`;
+      pdfTapCoordsEl.textContent = `X=${x}, Y=${y}`;
     }
     const tx = document.getElementById('pdf-text-x');
     const ty = document.getElementById('pdf-text-y');
+    const tw = document.getElementById('pdf-cover-w');
+    const th = document.getElementById('pdf-cover-h');
+    const ts = document.getElementById('pdf-text-size');
     const ix = document.getElementById('pdf-img-x');
     const iy = document.getElementById('pdf-img-y');
     if (tx) tx.value = x;
     if (ty) ty.value = y;
+    if (tw && width) tw.value = width;
+    if (th && height) th.value = height;
+    if (ts && fontSize) ts.value = fontSize;
     if (ix) ix.value = x;
     if (iy) iy.value = y;
+
+    if (isExistingText && text) {
+      pendingExistingPdfText = text;
+      if (pdfSelectedBar && pdfSelectedTextEl) {
+        pdfSelectedTextEl.textContent = `Text: "${text}"`;
+        pdfSelectedBar.classList.remove('hidden');
+      }
+      if (openModal) {
+        document.getElementById('pdf-text-input').value = text;
+        document.getElementById('modal-pdf-text').classList.remove('hidden');
+      }
+    } else {
+      pendingExistingPdfText = '';
+      if (pdfSelectedBar) pdfSelectedBar.classList.add('hidden');
+    }
   }
 );
+
+document.getElementById('pdf-boxes-toggle')?.addEventListener('click', () => {
+  const shown = pdfEditor.toggleTextBoxesOverlay();
+  showToast(shown ? 'Detected PDF text boxes shown' : 'Detected PDF text boxes hidden');
+});
+
+document.getElementById('btn-pdf-edit-selected')?.addEventListener('click', () => {
+  document.getElementById('pdf-text-input').value = pendingExistingPdfText || '';
+  document.getElementById('pdf-text-x').value = pdfEditor.selectedX;
+  document.getElementById('pdf-text-y').value = pdfEditor.selectedY;
+  document.getElementById('pdf-cover-w').value = pdfEditor.selectedWidth;
+  document.getElementById('pdf-cover-h').value = pdfEditor.selectedHeight;
+  document.getElementById('modal-pdf-text').classList.remove('hidden');
+});
 
 function switchMode(mode) {
   currentMode = mode;
@@ -363,9 +402,59 @@ document.getElementById('csv-add-col').addEventListener('click', () => csvEditor
 document.getElementById('csv-del-row').addEventListener('click', () => csvEditor.deleteLastRow());
 document.getElementById('csv-filter').addEventListener('input', (e) => csvEditor.setFilter(e.target.value));
 
-// PDF Toolbar & Add Text Modal
-document.getElementById('pdf-prev').addEventListener('click', () => pdfEditor.prevPage());
-document.getElementById('pdf-next').addEventListener('click', () => pdfEditor.nextPage());
+// PDF Inline Line Editor, Pinch Zoom & Local Storage Save
+const pdfTapCoordsEl = document.getElementById('pdf-tap-coords');
+const pdfInlineBar = document.getElementById('pdf-inline-line-bar');
+const pdfInlineInput = document.getElementById('pdf-inline-line-input');
+
+let currentEditingLineMeta = null;
+
+const pdfEditor = new PdfEditorController(
+  document.getElementById('pdf-canvas'),
+  document.getElementById('pdf-page-info'),
+  async (updatedBytes) => {
+    activeFile.content = updatedBytes;
+    await saveWorkspaceFile(activeFile);
+    showToast('PDF updated in workspace');
+  },
+  ({ line, box }) => {
+    currentEditingLineMeta = line ? { ...line } : null;
+    if (pdfTapCoordsEl && line) {
+      pdfTapCoordsEl.textContent = `X=${Math.round(line.xPt)}, Y=${Math.round(line.yPt)}`;
+    }
+    if (pdfInlineBar && pdfInlineInput) {
+      pdfInlineInput.value = line ? line.text || '' : '';
+      pdfInlineBar.classList.remove('hidden');
+      setTimeout(() => pdfInlineInput.focus(), 40);
+    }
+    const tx = document.getElementById('pdf-text-x');
+    const ty = document.getElementById('pdf-text-y');
+    const tw = document.getElementById('pdf-cover-w');
+    const th = document.getElementById('pdf-cover-h');
+    const ts = document.getElementById('pdf-text-size');
+    const ix = document.getElementById('pdf-img-x');
+    const iy = document.getElementById('pdf-img-y');
+    if (line) {
+      if (tx) tx.value = Math.round(line.xPt);
+      if (ty) ty.value = Math.round(line.yPt);
+      if (tw) tw.value = Math.max(40, Math.round(line.widthPt + 8));
+      if (th) th.value = Math.max(16, Math.round(line.heightPt + 4));
+      if (ts) ts.value = Math.max(9, Math.min(44, Math.round(line.fontSizePt || 14)));
+      if (ix) ix.value = Math.round(line.xPt);
+      if (iy) iy.value = Math.round(line.yPt);
+    }
+    void box;
+  }
+);
+
+document.getElementById('pdf-prev').addEventListener('click', () => {
+  pdfInlineBar?.classList.add('hidden');
+  pdfEditor.prevPage();
+});
+document.getElementById('pdf-next').addEventListener('click', () => {
+  pdfInlineBar?.classList.add('hidden');
+  pdfEditor.nextPage();
+});
 document.getElementById('pdf-zoom-in').addEventListener('click', () => pdfEditor.zoomIn());
 document.getElementById('pdf-zoom-out').addEventListener('click', () => pdfEditor.zoomOut());
 document.getElementById('pdf-rotate').addEventListener('click', () => pdfEditor.rotateCurrentPage());
@@ -375,36 +464,83 @@ document.getElementById('pdf-del-page').addEventListener('click', async () => {
   if (!ok) showToast('Cannot delete the only page');
 });
 
+document.getElementById('pdf-boxes-toggle')?.addEventListener('click', () => {
+  const shown = pdfEditor.toggleLineGuides();
+  showToast(shown ? 'PDF line guides shown' : 'PDF line guides hidden');
+});
+
+document.getElementById('pdf-add-text').addEventListener('click', () => {
+  pdfEditor.openLineEditorAt(pdfEditor.activeLine || null);
+});
+
+async function applyInlineLineEdit() {
+  const updatedText = pdfInlineInput ? pdfInlineInput.value : '';
+  const meta = currentEditingLineMeta || {
+    xPt: pdfEditor.selectedX,
+    yPt: pdfEditor.selectedY,
+    widthPt: pdfEditor.selectedWidth,
+    heightPt: pdfEditor.selectedHeight,
+    fontSizePt: pdfEditor.selectedFontSize
+  };
+  pdfInlineBar?.classList.add('hidden');
+  try {
+    await pdfEditor.commitLineEdit({
+      text: updatedText,
+      x: meta.xPt,
+      y: meta.yPt,
+      width: meta.widthPt,
+      height: meta.heightPt,
+      fontSize: meta.fontSizePt,
+      color: '#0f172a'
+    });
+    currentEditingLineMeta = null;
+    showToast('Line updated — tap Save to export to storage');
+  } catch (err) {
+    showToast('Line edit error: ' + (err && err.message ? err.message : 'Failed'));
+  }
+}
+
+document.getElementById('btn-pdf-inline-ok')?.addEventListener('click', applyInlineLineEdit);
+pdfInlineInput?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    applyInlineLineEdit();
+  }
+});
+document.getElementById('btn-pdf-inline-cancel')?.addEventListener('click', () => {
+  currentEditingLineMeta = null;
+  pdfInlineBar?.classList.add('hidden');
+});
+
+document.getElementById('btn-pdf-quick-save')?.addEventListener('click', async () => {
+  const content = activeFile.isBinary ? activeFile.content : codeEditor.getValue();
+  const res = await downloadToDevice(activeFile.name, content, activeFile.isBinary);
+  showToast(res.message || 'Saved PDF to local storage');
+});
+
 const pdfTextModal = document.getElementById('modal-pdf-text');
 const pdfTextCoverCheck = document.getElementById('pdf-text-cover');
 const pdfCoverDims = document.getElementById('pdf-cover-dims');
 
-pdfTextCoverCheck.addEventListener('change', () => {
-  pdfCoverDims.classList.toggle('hidden', !pdfTextCoverCheck.checked);
+pdfTextCoverCheck?.addEventListener('change', () => {
+  pdfCoverDims?.classList.toggle('hidden', !pdfTextCoverCheck.checked);
 });
 
-document.getElementById('pdf-add-text').addEventListener('click', () => {
-  document.getElementById('pdf-text-input').value = '';
-  document.getElementById('pdf-text-x').value = pdfEditor.selectedX;
-  document.getElementById('pdf-text-y').value = pdfEditor.selectedY;
-  pdfTextModal.classList.remove('hidden');
+document.getElementById('btn-pdf-text-cancel')?.addEventListener('click', () => {
+  pdfTextModal?.classList.add('hidden');
 });
-document.getElementById('btn-pdf-text-cancel').addEventListener('click', () => {
-  pdfTextModal.classList.add('hidden');
-});
-document.getElementById('btn-pdf-text-apply').addEventListener('click', async () => {
+document.getElementById('btn-pdf-text-apply')?.addEventListener('click', async () => {
   const text = document.getElementById('pdf-text-input').value.trim();
   const x = document.getElementById('pdf-text-x').value;
   const y = document.getElementById('pdf-text-y').value;
   const size = document.getElementById('pdf-text-size').value;
   const color = document.getElementById('pdf-text-color').value;
-  const coverBg = pdfTextCoverCheck.checked;
   const coverWidth = document.getElementById('pdf-cover-w').value;
   const coverHeight = document.getElementById('pdf-cover-h').value;
-  pdfTextModal.classList.add('hidden');
+  pdfTextModal?.classList.add('hidden');
   if (text) {
     try {
-      await pdfEditor.addTextToCurrentPage({ text, x, y, size, color, coverBg, coverWidth, coverHeight });
+      await pdfEditor.commitLineEdit({ text, x, y, width: coverWidth, height: coverHeight, fontSize: size, color });
     } catch (err) {
       showToast('PDF edit error: ' + (err && err.message ? err.message : 'Failed'));
     }
@@ -415,17 +551,19 @@ document.getElementById('btn-pdf-text-apply').addEventListener('click', async ()
 const pdfImgModal = document.getElementById('modal-pdf-image');
 const pdfImgFileInput = document.getElementById('pdf-image-file');
 
-document.getElementById('pdf-add-image').addEventListener('click', () => {
-  pdfImgFileInput.value = '';
-  document.getElementById('pdf-img-x').value = pdfEditor.selectedX;
-  document.getElementById('pdf-img-y').value = pdfEditor.selectedY;
-  pdfImgModal.classList.remove('hidden');
+document.getElementById('pdf-add-image')?.addEventListener('click', () => {
+  if (pdfImgFileInput) pdfImgFileInput.value = '';
+  const ix = document.getElementById('pdf-img-x');
+  const iy = document.getElementById('pdf-img-y');
+  if (ix) ix.value = pdfEditor.selectedX;
+  if (iy) iy.value = pdfEditor.selectedY;
+  pdfImgModal?.classList.remove('hidden');
 });
-document.getElementById('btn-pdf-img-cancel').addEventListener('click', () => {
-  pdfImgModal.classList.add('hidden');
+document.getElementById('btn-pdf-img-cancel')?.addEventListener('click', () => {
+  pdfImgModal?.classList.add('hidden');
 });
-document.getElementById('btn-pdf-img-apply').addEventListener('click', async () => {
-  const file = pdfImgFileInput.files && pdfImgFileInput.files[0];
+document.getElementById('btn-pdf-img-apply')?.addEventListener('click', async () => {
+  const file = pdfImgFileInput?.files && pdfImgFileInput.files[0];
   if (!file) {
     showToast('Please select an image first');
     return;
@@ -433,7 +571,7 @@ document.getElementById('btn-pdf-img-apply').addEventListener('click', async () 
   const x = document.getElementById('pdf-img-x').value;
   const y = document.getElementById('pdf-img-y').value;
   const width = document.getElementById('pdf-img-w').value;
-  pdfImgModal.classList.add('hidden');
+  pdfImgModal?.classList.add('hidden');
   try {
     const buf = await file.arrayBuffer();
     await pdfEditor.addImageToCurrentPage({
@@ -452,29 +590,28 @@ document.getElementById('btn-pdf-img-apply').addEventListener('click', async () 
 const btnPdfDrawToggle = document.getElementById('pdf-draw-toggle');
 const btnPdfDrawCommit = document.getElementById('pdf-draw-commit');
 
-btnPdfDrawToggle.addEventListener('click', async () => {
+btnPdfDrawToggle?.addEventListener('click', async () => {
   const nextState = !pdfEditor.drawMode;
   pdfEditor.setDrawMode(nextState, '#ef4444');
   btnPdfDrawToggle.classList.toggle('primary', nextState);
-  btnPdfDrawCommit.classList.toggle('hidden', !nextState);
+  btnPdfDrawCommit?.classList.toggle('hidden', !nextState);
   if (nextState) {
-    showToast('Draw mode ON — draw on PDF, then tap Apply Ink');
+    showToast('Draw mode ON - draw on PDF, then tap Apply Ink');
   } else {
     await pdfEditor.renderPage();
     showToast('Draw mode OFF');
   }
 });
 
-btnPdfDrawCommit.addEventListener('click', async () => {
+btnPdfDrawCommit?.addEventListener('click', async () => {
   const saved = await pdfEditor.commitDrawingsToPdf();
   pdfEditor.setDrawMode(false);
-  btnPdfDrawToggle.classList.remove('primary');
+  btnPdfDrawToggle?.classList.remove('primary');
   btnPdfDrawCommit.classList.add('hidden');
   if (saved) {
     showToast('Ink saved permanently to PDF');
   }
 });
-
 
 // AI Coding Agent Controller
 const aiModal = document.getElementById('modal-ai-agent');

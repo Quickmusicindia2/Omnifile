@@ -896,3 +896,44 @@ html, body, #app {
 .pdf-canvas-wrap {
   touch-action: pan-x pan-y;
 }
+
+.pdf-selected-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(34, 197, 94, 0.12);
+  border-bottom: 1px solid rgba(34, 197, 94, 0.35);
+  flex-shrink: 0;
+}
+
+.pdf-selected-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: #86efac;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-inline-line-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--primary);
+  flex-shrink: 0;
+}
+
+.pdf-inline-line-bar input {
+  flex: 1;
+  min-width: 120px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--primary);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+}
