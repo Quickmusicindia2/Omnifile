@@ -74,6 +74,7 @@ const csvEditor = new CsvEditorController(
   }
 );
 
+const pdfTapCoordsEl = document.getElementById('pdf-tap-coords');
 const pdfEditor = new PdfEditorController(
   document.getElementById('pdf-canvas'),
   document.getElementById('pdf-page-info'),
@@ -81,6 +82,19 @@ const pdfEditor = new PdfEditorController(
     activeFile.content = updatedBytes;
     await saveWorkspaceFile(activeFile);
     showToast('PDF updated');
+  },
+  ({ x, y }) => {
+    if (pdfTapCoordsEl) {
+      pdfTapCoordsEl.textContent = `Tap: X=${x}, Y=${y}`;
+    }
+    const tx = document.getElementById('pdf-text-x');
+    const ty = document.getElementById('pdf-text-y');
+    const ix = document.getElementById('pdf-img-x');
+    const iy = document.getElementById('pdf-img-y');
+    if (tx) tx.value = x;
+    if (ty) ty.value = y;
+    if (ix) ix.value = x;
+    if (iy) iy.value = y;
   }
 );
 
@@ -362,8 +376,17 @@ document.getElementById('pdf-del-page').addEventListener('click', async () => {
 });
 
 const pdfTextModal = document.getElementById('modal-pdf-text');
+const pdfTextCoverCheck = document.getElementById('pdf-text-cover');
+const pdfCoverDims = document.getElementById('pdf-cover-dims');
+
+pdfTextCoverCheck.addEventListener('change', () => {
+  pdfCoverDims.classList.toggle('hidden', !pdfTextCoverCheck.checked);
+});
+
 document.getElementById('pdf-add-text').addEventListener('click', () => {
   document.getElementById('pdf-text-input').value = '';
+  document.getElementById('pdf-text-x').value = pdfEditor.selectedX;
+  document.getElementById('pdf-text-y').value = pdfEditor.selectedY;
   pdfTextModal.classList.remove('hidden');
 });
 document.getElementById('btn-pdf-text-cancel').addEventListener('click', () => {
@@ -375,9 +398,80 @@ document.getElementById('btn-pdf-text-apply').addEventListener('click', async ()
   const y = document.getElementById('pdf-text-y').value;
   const size = document.getElementById('pdf-text-size').value;
   const color = document.getElementById('pdf-text-color').value;
+  const coverBg = pdfTextCoverCheck.checked;
+  const coverWidth = document.getElementById('pdf-cover-w').value;
+  const coverHeight = document.getElementById('pdf-cover-h').value;
   pdfTextModal.classList.add('hidden');
   if (text) {
-    await pdfEditor.addTextToCurrentPage({ text, x, y, size, color });
+    try {
+      await pdfEditor.addTextToCurrentPage({ text, x, y, size, color, coverBg, coverWidth, coverHeight });
+    } catch (err) {
+      showToast('PDF edit error: ' + (err && err.message ? err.message : 'Failed'));
+    }
+  }
+});
+
+// PDF Insert Image Modal
+const pdfImgModal = document.getElementById('modal-pdf-image');
+const pdfImgFileInput = document.getElementById('pdf-image-file');
+
+document.getElementById('pdf-add-image').addEventListener('click', () => {
+  pdfImgFileInput.value = '';
+  document.getElementById('pdf-img-x').value = pdfEditor.selectedX;
+  document.getElementById('pdf-img-y').value = pdfEditor.selectedY;
+  pdfImgModal.classList.remove('hidden');
+});
+document.getElementById('btn-pdf-img-cancel').addEventListener('click', () => {
+  pdfImgModal.classList.add('hidden');
+});
+document.getElementById('btn-pdf-img-apply').addEventListener('click', async () => {
+  const file = pdfImgFileInput.files && pdfImgFileInput.files[0];
+  if (!file) {
+    showToast('Please select an image first');
+    return;
+  }
+  const x = document.getElementById('pdf-img-x').value;
+  const y = document.getElementById('pdf-img-y').value;
+  const width = document.getElementById('pdf-img-w').value;
+  pdfImgModal.classList.add('hidden');
+  try {
+    const buf = await file.arrayBuffer();
+    await pdfEditor.addImageToCurrentPage({
+      imageBytes: new Uint8Array(buf),
+      mimeType: file.type,
+      x,
+      y,
+      width
+    });
+  } catch (err) {
+    showToast('Image insert error: ' + (err && err.message ? err.message : 'Failed'));
+  }
+});
+
+// PDF Freehand Draw / Signature Mode
+const btnPdfDrawToggle = document.getElementById('pdf-draw-toggle');
+const btnPdfDrawCommit = document.getElementById('pdf-draw-commit');
+
+btnPdfDrawToggle.addEventListener('click', async () => {
+  const nextState = !pdfEditor.drawMode;
+  pdfEditor.setDrawMode(nextState, '#ef4444');
+  btnPdfDrawToggle.classList.toggle('primary', nextState);
+  btnPdfDrawCommit.classList.toggle('hidden', !nextState);
+  if (nextState) {
+    showToast('Draw mode ON — draw on PDF, then tap Apply Ink');
+  } else {
+    await pdfEditor.renderPage();
+    showToast('Draw mode OFF');
+  }
+});
+
+btnPdfDrawCommit.addEventListener('click', async () => {
+  const saved = await pdfEditor.commitDrawingsToPdf();
+  pdfEditor.setDrawMode(false);
+  btnPdfDrawToggle.classList.remove('primary');
+  btnPdfDrawCommit.classList.add('hidden');
+  if (saved) {
+    showToast('Ink saved permanently to PDF');
   }
 });
 
