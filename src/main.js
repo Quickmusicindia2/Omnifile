@@ -687,6 +687,36 @@ document.getElementById('btn-ab-load-workspace').addEventListener('click', async
   showToast(`Loaded ${lastBuiltAndroidProject.files.length} Android project files into workspace`);
 });
 
+
+// Top-right Three-Dot Menu (New, Open, Save)
+const btnMoreMenu = document.getElementById('btn-more-menu');
+const moreMenuDropdown = document.getElementById('more-menu-dropdown');
+
+if (btnMoreMenu && moreMenuDropdown) {
+  btnMoreMenu.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isHidden = moreMenuDropdown.classList.toggle('hidden');
+    btnMoreMenu.setAttribute('aria-expanded', String(!isHidden));
+  });
+
+  moreMenuDropdown.addEventListener('click', (e) => {
+    const actionBtn = e.target.closest('button');
+    if (actionBtn) {
+      moreMenuDropdown.classList.add('hidden');
+      btnMoreMenu.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!moreMenuDropdown.classList.contains('hidden')) {
+      if (!moreMenuDropdown.contains(e.target) && !btnMoreMenu.contains(e.target)) {
+        moreMenuDropdown.classList.add('hidden');
+        btnMoreMenu.setAttribute('aria-expanded', 'false');
+      }
+    }
+  });
+}
+
 // Boot app
 (async function init() {
   const saved = await listWorkspaceFiles();
