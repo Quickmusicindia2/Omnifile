@@ -17,9 +17,9 @@ export function detectFileCategory(filename) {
 export function getAvailableModes(filename) {
   const cat = detectFileCategory(filename);
   if (cat === 'pdf') return ['pdf'];
-  if (cat === 'csv') return ['table', 'code', 'preview'];
-  if (cat === 'java') return ['code', 'java', 'preview'];
-  return ['code', 'preview'];
+  if (cat === 'csv') return ['table', 'code', 'preview', 'workflow'];
+  if (cat === 'java') return ['code', 'java', 'preview', 'workflow'];
+  return ['code', 'preview', 'workflow'];
 }
 
 export function getTemplateContent(type) {
