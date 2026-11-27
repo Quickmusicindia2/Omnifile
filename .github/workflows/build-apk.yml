@@ -2,25 +2,15 @@ name: Build Android 13+ APK (dist)
 
 on:
   workflow_dispatch:
-    inputs:
-      build_type:
-        description: 'APK Build Type'
-        required: true
-        default: 'debug'
-        type: choice
-        options:
-          - debug
-          - release
   push:
-    branches:
-      - main
-      - master
+    branches: [ main, master ]
+
+permissions:
+  contents: write
 
 jobs:
-  build-apk:
-    name: Build OmniFile Studio APK
+  build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -29,6 +19,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
 
       - name: Set up Java 17 (Temurin)
         uses: actions/setup-java@v4
@@ -37,7 +28,7 @@ jobs:
           java-version: '17'
 
       - name: Install Dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build Web Assets into dist/
         run: npm run build
@@ -54,25 +45,27 @@ jobs:
         run: chmod +x android/gradlew
 
       - name: Build Debug APK
-        if: ${{ github.event.inputs.build_type != 'release' }}
-        working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: cd android && ./gradlew assembleDebug --no-daemon
 
-      - name: Build Release APK (Unsigned)
-        if: ${{ github.event.inputs.build_type == 'release' }}
-        working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
-
-      - name: Locate Built APK
-        id: find-apk
-        run: |
-          APK_PATH=$(find android/app/build/outputs/apk -name "*.apk" | head -n 1)
-          echo "apk_path=$APK_PATH" >> $GITHUB_OUTPUT
-          echo "Found APK: $APK_PATH"
-
-      - name: Upload APK Artifact
+      - name: Upload APK Artifact (Best Effort)
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: OmniFile-Studio-Android13-APK
-          path: ${{ steps.find-apk.outputs.apk_path }}
-          retention-days: 30
+          name: OmniFile-Studio-Debug-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: ignore
+
+      - name: Publish Debug APK to GitHub Release (Bypasses Artifact Quota)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            APK_PATH=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          fi
+          echo "Found APK: $APK_PATH"
+          if ! gh release view omnifile-debug-latest >/dev/null 2>&1; then
+            gh release create omnifile-debug-latest "$APK_PATH" --title "OmniFile Studio Latest Debug APK" --notes "Latest debug APK built by GitHub Actions."
+          else
+            gh release upload omnifile-debug-latest "$APK_PATH" --clobber
+          fi
