@@ -3,7 +3,8 @@ import {
   detectFileCategory,
   getAvailableModes,
   getExtension,
-  getTemplateContent
+  getTemplateContent,
+  isBinaryExtension
 } from './utils/fileTypes.js';
 import {
   saveWorkspaceFile,
@@ -26,6 +27,7 @@ import {
   WorkflowPaneController,
   getGitHubWorkflowConfig
 } from './editors/workflowPane.js';
+import { UniversalDecoderController } from './editors/decoderPane.js';
 import { buildDebugProjectArchiveBytes } from './utils/apkBuilder.js';
 
 // State
@@ -45,6 +47,7 @@ const modeTabs = document.querySelectorAll('.mode-tab');
 const panes = {
   code: document.getElementById('view-code'),
   preview: document.getElementById('view-preview'),
+  decoder: document.getElementById('view-decoder'),
   workflow: document.getElementById('view-workflow'),
   java: document.getElementById('view-java'),
   table: document.getElementById('view-table'),
@@ -236,6 +239,33 @@ const pdfEditor = new PdfEditorController(
   }
 );
 
+
+const universalDecoder = new UniversalDecoderController(
+  document.getElementById('decoder-pane-wrap'),
+  {
+    onOpenExtractedEntry: async (entryName, rawBytes) => {
+      const cat = detectFileCategory(entryName);
+      if (cat === 'pdf' || isBinaryExtension(entryName)) {
+        await openFileRecord({ name: entryName, content: rawBytes, isBinary: true });
+      } else {
+        const text = new TextDecoder('utf-8', { fatal: false }).decode(rawBytes);
+        await openFileRecord({ name: entryName, content: text, isBinary: false });
+      }
+      showToast(`Extracted & opened ${entryName}`);
+    },
+    onSendToCodeSpace: async (newName, decodedText) => {
+      await openFileRecord({ name: newName, content: decodedText, isBinary: false });
+      switchMode('code');
+      showToast(`Opened decoded output in Code Space`);
+    },
+    onSaveDecodedText: async (saveName, decodedText) => {
+      const res = await downloadToDevice(saveName, decodedText, false);
+      showToast(res.message || `Saved ${saveName}`);
+    },
+    onToast: (msg) => showToast(msg)
+  }
+);
+
 function switchMode(mode) {
   currentMode = mode;
   modeTabs.forEach((btn) => {
@@ -252,6 +282,12 @@ function switchMode(mode) {
     renderJavaViewer(document.getElementById('java-viewer-wrap'), codeEditor.getValue());
   } else if (mode === 'table') {
     csvEditor.load(codeEditor.getValue(), getExtension(activeFile.name) === 'tsv');
+  } else if (mode === 'decoder') {
+    universalDecoder.loadFile(
+      activeFile.name,
+      activeFile.isBinary ? activeFile.content : codeEditor.getValue(),
+      Boolean(activeFile.isBinary)
+    );
   } else if (mode === 'workflow') {
     workflowPane.render();
   }
@@ -268,9 +304,19 @@ async function openFileRecord(record) {
     btn.classList.toggle('hidden', !modes.includes(btn.dataset.mode));
   });
 
-  if (record.isBinary || detectFileCategory(record.name) === 'pdf') {
+  const cat = detectFileCategory(record.name);
+  if (cat === 'pdf') {
     switchMode('pdf');
     await pdfEditor.loadBytes(record.content);
+  } else if (record.isBinary || cat === 'binary') {
+    const binBytes = record.content instanceof Uint8Array
+      ? record.content
+      : new TextEncoder().encode(String(record.content || ''));
+    activeFile.isBinary = true;
+    activeFile.content = binBytes;
+    await universalDecoder.loadFile(record.name, binBytes, true);
+    codeEditor.setDocument(universalDecoder.getBestDecodedOutput(), `${record.name}.decoded.txt`);
+    switchMode('decoder');
   } else {
     const fileContent =
       typeof record.content === 'string' && record.content.length > 0
@@ -355,16 +401,17 @@ nativeFileInput?.addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
 
-  const isPdf = getExtension(file.name) === 'pdf';
-  if (isPdf) {
-    const buf = await file.arrayBuffer();
+  const buf = await file.arrayBuffer();
+  const rawU8 = new Uint8Array(buf);
+  const treatAsBinary = isBinaryExtension(file.name) || detectFileCategory(file.name) === 'pdf';
+  if (treatAsBinary) {
     await openFileRecord({
       name: file.name,
-      content: new Uint8Array(buf),
+      content: rawU8,
       isBinary: true
     });
   } else {
-    const text = await file.text();
+    const text = new TextDecoder('utf-8', { fatal: false }).decode(rawU8);
     await openFileRecord({
       name: file.name,
       content: text,
