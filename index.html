@@ -44,6 +44,7 @@
       <div class="mode-tabs" id="mode-tabs">
         <button class="mode-tab active" data-mode="code">Code View</button>
         <button class="mode-tab" data-mode="preview">Preview</button>
+        <button class="mode-tab" data-mode="decoder">Decoder</button>
         <button class="mode-tab" data-mode="workflow">Workflow</button>
         <button class="mode-tab hidden" data-mode="java">Java Viewer</button>
         <button class="mode-tab hidden" data-mode="table">Table Grid</button>
@@ -80,6 +81,11 @@
       <!-- Java Structure & Formatted Viewer Container (.java) -->
       <section id="view-java" class="pane">
         <div id="java-viewer-wrap" class="java-viewer-wrap"></div>
+      </section>
+
+      <!-- Universal File Decoder Container -->
+      <section id="view-decoder" class="pane">
+        <div id="decoder-pane-wrap" class="workflow-pane-wrap"></div>
       </section>
 
       <!-- Workflow & Debug APK Builder Container -->
