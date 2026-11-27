@@ -1,6 +1,22 @@
+const BINARY_EXTENSIONS = new Set([
+  'ppt', 'pptx', 'pptm', 'pps', 'ppsx', 'pot', 'potx', 'odp',
+  'doc', 'docx', 'docm', 'dot', 'dotx', 'odt', 'rtf',
+  'xls', 'xlsx', 'xlsm', 'xlsb', 'ods',
+  'apk', 'aab', 'dex', 'arsc', 'jar', 'war', 'ear',
+  'zip', 'gz', 'tgz', '7z', 'rar', 'tar', 'bz2', 'xz',
+  'epub', 'mobi', 'sqlite', 'sqlite3', 'db',
+  'exe', 'dll', 'so', 'dylib', 'bin', 'dat', 'class', 'wasm',
+  'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'mp3', 'wav', 'ogg', 'flac', 'mp4', 'mkv', 'avi',
+  'ttf', 'otf', 'woff', 'woff2'
+]);
+
 export function getExtension(filename = '') {
   const parts = filename.toLowerCase().split('.');
   return parts.length > 1 ? parts.pop() : 'txt';
+}
+
+export function isBinaryExtension(filename = '') {
+  return BINARY_EXTENSIONS.has(getExtension(filename));
 }
 
 export function detectFileCategory(filename) {
@@ -11,15 +27,17 @@ export function detectFileCategory(filename) {
   if (['html', 'htm', 'svg'].includes(ext)) return 'html';
   if (['md', 'markdown'].includes(ext)) return 'markdown';
   if (['css', 'scss', 'less'].includes(ext)) return 'css';
+  if (isBinaryExtension(filename)) return 'binary';
   return 'code';
 }
 
 export function getAvailableModes(filename) {
   const cat = detectFileCategory(filename);
-  if (cat === 'pdf') return ['pdf'];
-  if (cat === 'csv') return ['table', 'code', 'preview', 'workflow'];
-  if (cat === 'java') return ['code', 'java', 'preview', 'workflow'];
-  return ['code', 'preview', 'workflow'];
+  if (cat === 'pdf') return ['pdf', 'decoder'];
+  if (cat === 'binary') return ['decoder', 'code'];
+  if (cat === 'csv') return ['table', 'code', 'preview', 'decoder', 'workflow'];
+  if (cat === 'java') return ['code', 'java', 'preview', 'decoder', 'workflow'];
+  return ['code', 'preview', 'decoder', 'workflow'];
 }
 
 export function getTemplateContent(type) {
