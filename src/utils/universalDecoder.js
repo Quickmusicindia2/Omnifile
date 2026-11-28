@@ -1,12 +1,11 @@
 // Universal File & Binary Decoder Engine for OmniFile Studio
-// Decodes any file format: classic decks (PPT/PPTX/ODP), Office docs (DOC/DOCX/XLS/XLSX/ODT/ODS),
-// Android packages (APK/DEX/AAB/ARSC), archives (ZIP/JAR/EPUB/TAR/GZ), databases (SQLite),
-// media/fonts/executables, and UTF-8 / UTF-16LE / UTF-16BE / Windows-1252 / Base64 / Hex text.
+// Includes real Android Binary XML (AXML) -> readable XML decoder, ZIP/APK/PPTX/DOCX/ODP container extractor,
+// Classic binary/UTF-16LE string extractor, Charset converter, Hex inspector, and Base64/Hex/JWT codec.
 
 const MAGIC_SIGNATURES = [
   { bytes: [0x50, 0x4b, 0x03, 0x04], type: 'ZIP / Office OpenXML / APK / JAR / EPUB Container', category: 'archive-zip', mime: 'application/zip' },
   { bytes: [0x50, 0x4b, 0x05, 0x06], type: 'ZIP Archive (Empty)', category: 'archive-zip', mime: 'application/zip' },
-  { bytes: [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1], type: 'Microsoft Compound File Binary (Classic .PPT / .DOC / .XLS / .MSG)', category: 'ole2-classic', mime: 'application/vnd.ms-office' },
+  { bytes: [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1], type: 'Microsoft Compound File Binary (Classic .PPT / .DOC / .XLS)', category: 'ole2-classic', mime: 'application/vnd.ms-office' },
   { bytes: [0x25, 0x50, 0x44, 0x46, 0x2d], type: 'PDF Document (%PDF-)', category: 'pdf', mime: 'application/pdf' },
   { bytes: [0x64, 0x65, 0x78, 0x0a], type: 'Android Dalvik Executable (classes.dex)', category: 'android-dex', mime: 'application/vnd.android.dex' },
   { bytes: [0x03, 0x00, 0x08, 0x00], type: 'Android Binary XML (AXML)', category: 'android-axml', mime: 'application/xml' },
@@ -17,24 +16,192 @@ const MAGIC_SIGNATURES = [
   { bytes: [0x47, 0x49, 0x46, 0x38], type: 'GIF Image', category: 'image', mime: 'image/gif' },
   { bytes: [0x52, 0x49, 0x46, 0x46], type: 'RIFF Multimedia Container (WEBP / WAV / AVI)', category: 'media', mime: 'application/octet-stream' },
   { bytes: [0x1f, 0x8b], type: 'GZIP Compressed Archive (.gz / .tgz)', category: 'gzip', mime: 'application/gzip' },
-  { bytes: [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c], type: '7-Zip Archive (.7z)', category: 'archive', mime: 'application/x-7z-compressed' },
-  { bytes: [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07], type: 'RAR Archive (.rar)', category: 'archive', mime: 'application/vnd.rar' },
-  { bytes: [0x7f, 0x45, 0x4c, 0x46], type: 'ELF Native Binary / Shared Library (.so / Linux)', category: 'executable', mime: 'application/x-elf' },
+  { bytes: [0x7f, 0x45, 0x4c, 0x46], type: 'ELF Native Binary / Shared Library (.so)', category: 'executable', mime: 'application/x-elf' },
   { bytes: [0x4d, 0x5a], type: 'Windows PE Executable / DLL (.exe / .dll)', category: 'executable', mime: 'application/vnd.microsoft.portable-executable' },
-  { bytes: [0xca, 0xfe, 0xba, 0xbe], type: 'Java Compiled Class (.class) / Mach-O Universal', category: 'java-class', mime: 'application/java-vm' },
-  { bytes: [0x00, 0x61, 0x73, 0x6d], type: 'WebAssembly Binary (.wasm)', category: 'wasm', mime: 'application/wasm' },
-  { bytes: [0x49, 0x44, 0x33], type: 'MP3 Audio (ID3v2)', category: 'audio', mime: 'audio/mpeg' },
-  { bytes: [0x4f, 0x67, 0x67, 0x53], type: 'OGG / Opus Media Container', category: 'audio', mime: 'audio/ogg' },
-  { bytes: [0x66, 0x4c, 0x61, 0x43], type: 'FLAC Lossless Audio', category: 'audio', mime: 'audio/flac' },
-  { bytes: [0x00, 0x01, 0x00, 0x00], type: 'TrueType Font (.ttf)', category: 'font', mime: 'font/ttf' },
-  { bytes: [0x4f, 0x54, 0x54, 0x4f], type: 'OpenType Font (.otf)', category: 'font', mime: 'font/otf' },
-  { bytes: [0x77, 0x4f, 0x46, 0x46], type: 'WOFF Web Font (.woff)', category: 'font', mime: 'font/woff' },
-  { bytes: [0x77, 0x4f, 0x46, 0x32], type: 'WOFF2 Web Font (.woff2)', category: 'font', mime: 'font/woff2' }
+  { bytes: [0xca, 0xfe, 0xba, 0xbe], type: 'Java Compiled Class (.class)', category: 'java-class', mime: 'application/java-vm' },
+  { bytes: [0x00, 0x61, 0x73, 0x6d], type: 'WebAssembly Binary (.wasm)', category: 'wasm', mime: 'application/wasm' }
 ];
+
+export function isAndroidBinaryXml(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  return u8.length >= 8 && u8[0] === 0x03 && u8[1] === 0x00 && u8[2] === 0x08 && u8[3] === 0x00;
+}
+
+// Decode Android Binary XML (AXML) into readable XML text
+export function decodeAndroidBinaryXmlToText(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (!isAndroidBinaryXml(u8)) return '';
+
+  const view = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const fileSize = view.getUint32(4, true);
+  const limit = Math.min(u8.length, fileSize || u8.length);
+
+  let strings = [];
+  let resourceIds = [];
+  const xmlLines = ['<?xml version="1.0" encoding="utf-8"?>'];
+  let indent = 0;
+
+  const escAttr = (v) =>
+    String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+  const formatTypedValue = (type, data) => {
+    switch (type) {
+      case 0x03: // TYPE_STRING
+        return strings[data] !== undefined ? strings[data] : `@str/${data}`;
+      case 0x04: { // TYPE_FLOAT
+        const fv = new DataView(new ArrayBuffer(4));
+        fv.setUint32(0, data, true);
+        const num = fv.getFloat32(0, true);
+        return Number.isFinite(num) ? String(+num.toFixed(4)) : '0';
+      }
+      case 0x05: { // TYPE_DIMENSION
+        const unit = data & 0xf;
+        const val = (data >> 8) + ((data & 0xff) / 256);
+        const units = ['px', 'dp', 'sp', 'pt', 'in', 'mm'];
+        return `${+val.toFixed(2)}${units[unit] || 'px'}`;
+      }
+      case 0x10: // TYPE_INT_DEC
+      case 0x11: // TYPE_INT_HEX
+        return type === 0x11 ? `0x${data.toString(16)}` : String(data);
+      case 0x12: // TYPE_INT_BOOLEAN
+        return data !== 0 ? 'true' : 'false';
+      case 0x1c: // TYPE_INT_COLOR_ARGB8
+      case 0x1d: // TYPE_INT_COLOR_RGB8
+      case 0x1e: // TYPE_INT_COLOR_ARGB4
+      case 0x1f: // TYPE_INT_COLOR_RGB4
+        return `#${(data >>> 0).toString(16).padStart(8, '0').toUpperCase()}`;
+      default:
+        return data !== 0 ? String(data) : '';
+    }
+  };
+
+  let offset = 8;
+  while (offset + 8 <= limit) {
+    const chunkType = view.getUint16(offset, true);
+    const headerSize = view.getUint16(offset + 2, true);
+    const chunkSize = view.getUint32(offset + 4, true);
+    if (chunkSize < 8 || offset + chunkSize > limit) break;
+
+    if (chunkType === 0x0001) {
+      // RES_STRING_POOL_TYPE
+      const stringCount = view.getUint32(offset + 8, true);
+      const flags = view.getUint32(offset + 16, true);
+      const stringsStart = offset + view.getUint32(offset + 20, true);
+      const isUtf8 = (flags & (1 << 8)) !== 0;
+      const decodedPool = [];
+
+      for (let i = 0; i < stringCount; i++) {
+        const strOffRel = view.getUint32(offset + headerSize + i * 4, true);
+        const p = stringsStart + strOffRel;
+        if (p >= offset + chunkSize) {
+          decodedPool.push('');
+          continue;
+        }
+        if (isUtf8) {
+          let q = p;
+          // Skip char length & byte length varints/bytes
+          if (u8[q] & 0x80) q += 2;
+          else q += 1;
+          let byteLen = u8[q];
+          if (byteLen & 0x80) {
+            byteLen = ((byteLen & 0x7f) << 8) | u8[q + 1];
+            q += 2;
+          } else {
+            q += 1;
+          }
+          const slice = u8.subarray(q, Math.min(limit, q + byteLen));
+          decodedPool.push(new TextDecoder('utf-8', { fatal: false }).decode(slice));
+        } else {
+          // UTF-16LE length-prefixed string
+          let charLen = view.getUint16(p, true);
+          let q = p + 2;
+          if (charLen & 0x8000) {
+            charLen = ((charLen & 0x7fff) << 16) | view.getUint16(q, true);
+            q += 2;
+          }
+          const chars = [];
+          for (let c = 0; c < charLen && q + 1 < limit; c++, q += 2) {
+            const code = view.getUint16(q, true);
+            if (code !== 0) chars.push(String.fromCharCode(code));
+          }
+          decodedPool.push(chars.join(''));
+        }
+      }
+      strings = decodedPool;
+    } else if (chunkType === 0x0180) {
+      // RES_XML_RESOURCE_MAP_TYPE
+      const count = Math.floor((chunkSize - headerSize) / 4);
+      for (let i = 0; i < count; i++) {
+        resourceIds.push(view.getUint32(offset + headerSize + i * 4, true));
+      }
+    } else if (chunkType === 0x0102) {
+      // RES_XML_START_ELEMENT_TYPE
+      const nameIdx = view.getInt32(offset + 20, true);
+      const attrStart = view.getUint16(offset + 24, true);
+      const attrSize = view.getUint16(offset + 26, true);
+      const attrCount = view.getUint16(offset + 28, true);
+
+      const tagName = strings[nameIdx] || `element_${nameIdx}`;
+      const pad = '  '.repeat(indent);
+      const attrs = [];
+
+      const attrBase = offset + 8 + attrStart;
+      for (let a = 0; a < attrCount; a++) {
+        const aOff = attrBase + a * attrSize;
+        if (aOff + 20 > offset + chunkSize) break;
+        const aNsIdx = view.getInt32(aOff, true);
+        const aNameIdx = view.getInt32(aOff + 4, true);
+        const aRawValIdx = view.getInt32(aOff + 8, true);
+        const aValType = u8[aOff + 15];
+        const aValData = view.getUint32(aOff + 16, true);
+
+        const attrName = strings[aNameIdx] || `attr_${aNameIdx}`;
+        const prefix = aNsIdx >= 0 && strings[aNsIdx] ? 'android:' : '';
+        let valStr = '';
+        if (aRawValIdx >= 0 && strings[aRawValIdx] !== undefined && strings[aRawValIdx] !== '') {
+          valStr = strings[aRawValIdx];
+        } else {
+          valStr = formatTypedValue(aValType, aValData);
+        }
+        attrs.push(`${prefix}${attrName}="${escAttr(valStr)}"`);
+      }
+
+      const attrJoined = attrs.length ? ' ' + attrs.join(' ') : '';
+      xmlLines.push(`${pad}<${tagName}${attrJoined}>`);
+      indent++;
+    } else if (chunkType === 0x0103) {
+      // RES_XML_END_ELEMENT_TYPE
+      indent = Math.max(0, indent - 1);
+      const nameIdx = view.getInt32(offset + 20, true);
+      const tagName = strings[nameIdx] || `element_${nameIdx}`;
+      const pad = '  '.repeat(indent);
+      xmlLines.push(`${pad}</${tagName}>`);
+    } else if (chunkType === 0x0104) {
+      // RES_XML_CDATA_TYPE
+      const dataIdx = view.getInt32(offset + 16, true);
+      const txt = strings[dataIdx] || '';
+      if (txt.trim()) {
+        xmlLines.push(`${'  '.repeat(indent)}${txt.trim()}`);
+      }
+    }
+
+    offset += chunkSize;
+  }
+
+  return xmlLines.join('\n');
+}
 
 export function detectBinarySignature(bytes, filename = '') {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
   const ext = (filename.split('.').pop() || '').toLowerCase();
+
+  if (isAndroidBinaryXml(u8)) {
+    return { bytes: [0x03, 0x00, 0x08, 0x00], type: 'Android Binary XML (AXML)', category: 'android-axml', mime: 'application/xml' };
+  }
 
   for (const sig of MAGIC_SIGNATURES) {
     if (u8.length >= sig.bytes.length) {
@@ -63,23 +230,10 @@ export function detectBinarySignature(bytes, filename = '') {
     }
   }
 
-  // Check MP4 / MOV ftyp box at offset 4
   if (u8.length >= 12 && u8[4] === 0x66 && u8[5] === 0x74 && u8[6] === 0x79 && u8[7] === 0x70) {
     return { bytes: [], type: 'ISO Base Media / MP4 / MOV Video', category: 'video', mime: 'video/mp4' };
   }
 
-  // Check BOM encodings
-  if (u8.length >= 3 && u8[0] === 0xef && u8[1] === 0xbb && u8[2] === 0xbf) {
-    return { bytes: [], type: 'UTF-8 Text with BOM', category: 'text', mime: 'text/plain;charset=utf-8' };
-  }
-  if (u8.length >= 2 && u8[0] === 0xff && u8[1] === 0xfe) {
-    return { bytes: [], type: 'UTF-16 Little Endian Text', category: 'text-utf16le', mime: 'text/plain;charset=utf-16le' };
-  }
-  if (u8.length >= 2 && u8[0] === 0xfe && u8[1] === 0xff) {
-    return { bytes: [], type: 'UTF-16 Big Endian Text', category: 'text-utf16be', mime: 'text/plain;charset=utf-16be' };
-  }
-
-  // Heuristic: check if mostly printable text vs raw binary
   const sampleLen = Math.min(u8.length, 4096);
   if (sampleLen === 0) {
     return { bytes: [], type: 'Empty File (0 bytes)', category: 'text', mime: 'text/plain' };
@@ -100,13 +254,15 @@ export function detectBinarySignature(bytes, filename = '') {
 
 export function decodeTextWithEncoding(bytes, encoding = 'auto') {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
-  let chosen = encoding;
+  if (isAndroidBinaryXml(u8)) {
+    return { text: decodeAndroidBinaryXmlToText(u8), encodingUsed: 'AXML -> XML' };
+  }
 
+  let chosen = encoding;
   if (chosen === 'auto') {
     if (u8.length >= 2 && u8[0] === 0xff && u8[1] === 0xfe) chosen = 'utf-16le';
     else if (u8.length >= 2 && u8[0] === 0xfe && u8[1] === 0xff) chosen = 'utf-16be';
     else {
-      // Check alternating zero bytes heuristic for BOM-less UTF-16LE (common in classic Windows .PPT/.DOC)
       let evenZeros = 0;
       let oddZeros = 0;
       const lim = Math.min(u8.length, 512);
@@ -159,13 +315,11 @@ export async function inflateGzipBytes(gzipBytes) {
   return new Uint8Array(buf);
 }
 
-// Parse ZIP-based containers (PPTX, ODP, DOCX, XLSX, APK, JAR, EPUB, ZIP)
 export async function parseZipContainerEntries(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
   const view = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   const decoder = new TextDecoder('utf-8', { fatal: false });
 
-  // Locate End of Central Directory (EOCD: 0x06054b50) scanning backwards
   let eocdOffset = -1;
   const minScan = Math.max(0, u8.length - 65557);
   for (let i = u8.length - 22; i >= minScan; i--) {
@@ -206,7 +360,6 @@ export async function parseZipContainerEntries(bytes) {
     return entries;
   }
 
-  // Fallback: scan Local File Headers (0x04034b50) sequentially
   let pos = 0;
   while (pos + 30 <= u8.length) {
     if (view.getUint32(pos, true) !== 0x04034b50) break;
@@ -250,7 +403,6 @@ export async function extractZipEntryBytes(zipBytes, entry) {
   throw new Error('Unsupported ZIP compression method: ' + entry.compression);
 }
 
-// Extract clean readable text from XML tags (used for PPTX slides, ODP presentations, DOCX, XLSX, SVG, XML)
 export function stripXmlToReadableText(xmlString) {
   return String(xmlString || '')
     .replace(/<\/(a:p|text:p|w:p|p|h1|h2|h3|h4|li|tr|row)>/gi, '\n')
@@ -266,7 +418,6 @@ export function stripXmlToReadableText(xmlString) {
     .trim();
 }
 
-// Extract human-readable strings (ASCII + UTF-16LE) from ANY binary file (including classic .PPT, .DOC, .XLS, .DEX, .EXE, .SQLITE, .BIN)
 export function extractReadableStrings(bytes, minLen = 4, maxStrings = 600) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
   const results = [];
@@ -280,7 +431,6 @@ export function extractReadableStrings(bytes, minLen = 4, maxStrings = 600) {
     }
   };
 
-  // 1. Scan ASCII / UTF-8 printable runs
   let asciiBuf = [];
   for (let i = 0; i < u8.length && results.length < maxStrings; i++) {
     const b = u8[i];
@@ -297,7 +447,6 @@ export function extractReadableStrings(bytes, minLen = 4, maxStrings = 600) {
     pushUnique(asciiBuf.join(''));
   }
 
-  // 2. Scan UTF-16LE strings (essential for classic Microsoft PowerPoint .PPT, .DOC, .XLS, and Windows binaries)
   let u16Buf = [];
   for (let i = 0; i + 1 < u8.length && results.length < maxStrings; i += 2) {
     const code = u8[i] | (u8[i + 1] << 8);
@@ -319,7 +468,6 @@ export function extractReadableStrings(bytes, minLen = 4, maxStrings = 600) {
   return results;
 }
 
-// Format Hex + ASCII Inspector dump for any byte slice
 export function formatHexDump(bytes, maxBytes = 4096) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
   const limit = Math.min(u8.length, maxBytes);
@@ -350,7 +498,6 @@ export function formatHexDump(bytes, maxBytes = 4096) {
   return lines.join('\n');
 }
 
-// High-level decoder pipeline for Classic Decks (.PPT / .PPTX / .ODP), Archives, Docs, and Any Binary File
 export async function decodeUniversalFile(bytes, filename = 'file.bin') {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
   const sig = detectBinarySignature(u8, filename);
@@ -369,13 +516,21 @@ export async function decodeUniversalFile(bytes, filename = 'file.bin') {
     hexDump: formatHexDump(u8, 4096)
   };
 
-  // Case 1: ZIP-based containers (PPTX, ODP, DOCX, XLSX, APK, JAR, EPUB, ZIP)
+  if (sig.category === 'android-axml') {
+    const xmlText = decodeAndroidBinaryXmlToText(u8);
+    report.decodedText = xmlText;
+    report.extractedSlidesOrSections.push({
+      title: `Decoded Android XML (${filename})`,
+      text: xmlText
+    });
+    return report;
+  }
+
   if (sig.category === 'archive-zip') {
     try {
       const entries = await parseZipContainerEntries(u8);
       report.archiveEntries = entries;
 
-      // Check for Presentation Deck slides (PPTX: ppt/slides/slide1.xml... or ODP: content.xml)
       const slideEntries = entries
         .filter((e) => !e.isDirectory && /^ppt\/slides\/slide\d+\.xml$/i.test(e.path))
         .sort((a, b) => {
@@ -396,7 +551,6 @@ export async function decodeUniversalFile(bytes, filename = 'file.bin') {
           });
         }
       } else {
-        // Check ODP / ODT / ODS (`content.xml`), DOCX (`word/document.xml`), XLSX (`xl/sharedStrings.xml`), or EPUB HTML chapters
         const docTargets = entries.filter(
           (e) =>
             !e.isDirectory &&
@@ -407,9 +561,11 @@ export async function decodeUniversalFile(bytes, filename = 'file.bin') {
         for (const target of docTargets) {
           try {
             const rawBytes = await extractZipEntryBytes(u8, target);
-            const rawStr = new TextDecoder('utf-8', { fatal: false }).decode(rawBytes);
+            const rawStr = isAndroidBinaryXml(rawBytes)
+              ? decodeAndroidBinaryXmlToText(rawBytes)
+              : new TextDecoder('utf-8', { fatal: false }).decode(rawBytes);
             const clean = target.endsWith('.xml') || target.endsWith('.xhtml') || target.endsWith('.html')
-              ? stripXmlToReadableText(rawStr)
+              ? (isAndroidBinaryXml(rawBytes) ? rawStr : stripXmlToReadableText(rawStr))
               : rawStr.slice(0, 4000);
             if (clean.trim()) {
               report.extractedSlidesOrSections.push({
@@ -417,9 +573,7 @@ export async function decodeUniversalFile(bytes, filename = 'file.bin') {
                 text: clean.slice(0, 4000)
               });
             }
-          } catch (_) {
-            // Skip compressed entry if unsupported method
-          }
+          } catch (_) {}
         }
       }
     } catch (err) {
@@ -430,7 +584,6 @@ export async function decodeUniversalFile(bytes, filename = 'file.bin') {
     }
   }
 
-  // Case 2: GZIP archive (.gz / .tgz)
   if (sig.category === 'gzip') {
     try {
       const inflated = await inflateGzipBytes(u8);
@@ -448,17 +601,14 @@ export async function decodeUniversalFile(bytes, filename = 'file.bin') {
     }
   }
 
-  // Case 3: Classic OLE2 Decks (.PPT / .DOC / .XLS) or ANY arbitrary binary format
   if (sig.category === 'ole2-classic' || ['ppt', 'doc', 'xls', 'pps', 'pot'].includes(ext)) {
     report.detectedType = `Classic Microsoft Office / Deck Binary (.${ext.toUpperCase()})`;
   }
 
-  // Always extract human-readable ASCII + UTF-16LE strings for binary / classic files
-  if (sig.category !== 'text') {
+  if (sig.category !== 'text' && sig.category !== 'android-axml') {
     report.extractedStrings = extractReadableStrings(u8, 4, 500);
   }
 
-  // Always compute best-effort decoded text
   if (!report.decodedText) {
     const { text } = decodeTextWithEncoding(u8, 'auto');
     report.decodedText = text;
