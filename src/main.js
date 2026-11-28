@@ -28,6 +28,7 @@ import {
   getGitHubWorkflowConfig
 } from './editors/workflowPane.js';
 import { UniversalDecoderController } from './editors/decoderPane.js';
+import { isAndroidBinaryXml, decodeAndroidBinaryXmlToText } from './utils/universalDecoder.js';
 import { buildDebugProjectArchiveBytes } from './utils/apkBuilder.js';
 
 // State
@@ -404,7 +405,15 @@ nativeFileInput?.addEventListener('change', async (e) => {
   const buf = await file.arrayBuffer();
   const rawU8 = new Uint8Array(buf);
   const treatAsBinary = isBinaryExtension(file.name) || detectFileCategory(file.name) === 'pdf';
-  if (treatAsBinary) {
+  if (isAndroidBinaryXml(rawU8)) {
+    const decodedXml = decodeAndroidBinaryXmlToText(rawU8);
+    await openFileRecord({
+      name: file.name,
+      content: decodedXml,
+      isBinary: false
+    });
+    switchMode('code');
+  } else if (treatAsBinary) {
     await openFileRecord({
       name: file.name,
       content: rawU8,
