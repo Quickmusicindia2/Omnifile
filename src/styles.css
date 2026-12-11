@@ -171,6 +171,10 @@ body {
   -webkit-backdrop-filter: blur(20px) saturate(1.4);
   flex-shrink: 0;
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03), 0 12px 30px -24px rgba(0, 0, 0, 0.9);
+  /* backdrop-filter creates a stacking context — keep the header above
+     .mode-bar / .workspace so the ⋮ dropdown is not painted behind them */
+  position: relative;
+  z-index: 50;
 }
 
 body.light-theme .topbar {
