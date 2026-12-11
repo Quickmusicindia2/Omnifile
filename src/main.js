@@ -58,12 +58,25 @@ const previewFrame = document.getElementById('preview-frame');
 const nativeFileInput = document.getElementById('native-file-input');
 const toastEl = document.getElementById('toast');
 
-// Toast helper
+// Inline SVG icon helper (uses the sprite defined in index.html)
+function svgIcon(name, cls = 'ic sm') {
+  return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+}
+
+// Toast helper — optional icon name + kind ('err' | 'info')
 let toastTimer = null;
-function showToast(msg) {
+function showToast(msg, icon = 'check', kind = '') {
   if (!toastEl) return;
-  toastEl.textContent = msg;
+  const iconSpan = document.createElement('span');
+  iconSpan.className = 'toast-ic' + (kind ? ' ' + kind : '');
+  iconSpan.innerHTML = svgIcon(icon);
+  const textSpan = document.createElement('span');
+  textSpan.textContent = msg;
+  toastEl.replaceChildren(iconSpan, textSpan);
   toastEl.classList.remove('hidden');
+  toastEl.style.animation = 'none';
+  void toastEl.offsetWidth;
+  toastEl.style.animation = '';
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2800);
 }
@@ -343,9 +356,23 @@ async function refreshFileDrawer() {
   const files = await listWorkspaceFiles();
   listEl.innerHTML = '';
 
+  if (files.length === 0) {
+    const emptyLi = document.createElement('li');
+    emptyLi.className = 'drawer-empty';
+    emptyLi.innerHTML =
+      svgIcon('folder', 'ic lg') +
+      '<div><strong>No saved files yet</strong>Use the menu to create a new file or open one from your device.</div>';
+    listEl.appendChild(emptyLi);
+  }
+
   files.forEach((f) => {
     const li = document.createElement('li');
     li.className = `file-item ${f.name === activeFile.name ? 'active' : ''}`;
+
+    const iconSpan = document.createElement('span');
+    iconSpan.className = 'file-item-ic';
+    iconSpan.innerHTML = svgIcon('file-text');
+    li.appendChild(iconSpan);
 
     const nameSpan = document.createElement('span');
     nameSpan.className = 'file-item-name';
@@ -354,7 +381,8 @@ async function refreshFileDrawer() {
 
     const delBtn = document.createElement('button');
     delBtn.className = 'icon-btn sm';
-    delBtn.textContent = '🗑';
+    delBtn.innerHTML = svgIcon('trash');
+    delBtn.setAttribute('aria-label', 'Remove file');
     delBtn.title = 'Remove from workspace';
     delBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
@@ -539,26 +567,36 @@ btnCopyCode?.addEventListener('click', async () => {
   }
   const ok = await copyTextToClipboard(fullText);
   if (ok) {
-    const orig = btnCopyCode.textContent;
-    btnCopyCode.textContent = '✓ Copied';
-    showToast(`Copied all ${fullText.length} characters to clipboard`);
-    setTimeout(() => {
-      btnCopyCode.textContent = orig;
-    }, 1600);
+    const copyLabel = document.getElementById('copy-label');
+    if (copyLabel) {
+      copyLabel.textContent = 'Copied';
+      showToast(`Copied all ${fullText.length} characters to clipboard`);
+      setTimeout(() => {
+        copyLabel.textContent = 'Copy';
+      }, 1600);
+    } else {
+      showToast(`Copied all ${fullText.length} characters to clipboard`);
+    }
   } else {
     showToast('Failed to copy to clipboard');
   }
 });
 
 // Word Wrap & Theme
-document.getElementById('btn-wrap')?.addEventListener('click', () => {
+document.getElementById('btn-wrap')?.addEventListener('click', (e) => {
   const wrapped = codeEditor.toggleWrap();
-  showToast(wrapped ? 'Word wrap ON' : 'Word wrap OFF');
+  e.currentTarget.classList.toggle('is-on', wrapped);
+  showToast(wrapped ? 'Word wrap ON' : 'Word wrap OFF', 'wrap', 'info');
 });
 document.getElementById('btn-theme')?.addEventListener('click', () => {
   isDarkTheme = !isDarkTheme;
   document.body.classList.toggle('light-theme', !isDarkTheme);
   codeEditor.toggleTheme(isDarkTheme);
+  const themeUse = document.querySelector('#btn-theme use');
+  if (themeUse) {
+    themeUse.setAttribute('href', isDarkTheme ? '#i-moon' : '#i-sun');
+  }
+  showToast(isDarkTheme ? 'Dark theme enabled' : 'Light theme enabled');
 });
 
 // CSV Toolbar
@@ -769,16 +807,35 @@ document.getElementById('btn-ai-save-key')?.addEventListener('click', () => {
   showToast((aiApiKeyInput?.value || '').trim() ? 'Gemini API key saved!' : 'Switched to Offline AI mode');
 });
 
+// Last AI result kept for the Insert / Replace / New File / Copy / Mini Screen actions
+let lastAiResult = null;
+const aiResultBox = document.getElementById('ai-result-box');
+const aiExplanationEl = document.getElementById('ai-explanation');
+const aiCodeContainer = document.getElementById('ai-code-container');
+const aiCodeOutput = document.getElementById('ai-code-output');
+const aiEmuWrap = document.getElementById('ai-emu-wrap');
+
+function showAiResult(code, explanation, ext) {
+  lastAiResult = code ? { code, ext: ext || 'txt', explanation: explanation || '' } : null;
+  if (aiExplanationEl) aiExplanationEl.textContent = explanation || '';
+  if (aiCodeOutput) aiCodeOutput.textContent = code || '';
+  aiResultBox?.classList.remove('hidden');
+  aiCodeContainer?.classList.toggle('hidden', !code);
+  aiEmuWrap?.classList.add('hidden');
+  document.getElementById('btn-ai-toggle-emu')?.classList.remove('is-on');
+}
+
 btnAiRun?.addEventListener('click', async () => {
   const prompt = aiPromptInput ? aiPromptInput.value.trim() : '';
   const action = aiActionSelect ? aiActionSelect.value : 'generate';
   if (!prompt && action === 'generate') {
-    showToast('Please enter what code you want to generate');
+    showToast('Please enter what code you want to generate', 'alert', 'err');
     return;
   }
 
+  const aiRunLabel = document.getElementById('ai-run-label');
   btnAiRun.disabled = true;
-  btnAiRun.textContent = '⏳ Writing into Code Space...';
+  if (aiRunLabel) aiRunLabel.textContent = 'Generating…';
   try {
     const res = await askCodingAgent({
       prompt,
@@ -789,37 +846,108 @@ btnAiRun?.addEventListener('click', async () => {
     });
 
     if (res.code) {
-      if (action === 'fix' || action === 'optimize' || action === 'comment') {
-        if (!activeFile.isBinary) {
-          codeEditor.setDocument(res.code, activeFile.name);
-          activeFile.content = res.code;
-          await saveWorkspaceFile(activeFile);
-        }
-      } else {
-        const outName = `ai_code_${Date.now().toString().slice(-4)}.${res.suggestedExt || 'txt'}`;
-        await openFileRecord({
-          name: outName,
-          content: res.code,
-          isBinary: false
-        });
-      }
-      workflowPane.addLog(`AI generated code into Code Space (${activeFile.name}).`);
+      showAiResult(res.code, res.explanation, res.suggestedExt);
+      workflowPane.addLog(`AI generated ${res.code.length} chars — awaiting Insert / Replace / New File.`);
       workflowPane.render();
-      switchMode('code');
-      aiModal?.classList.add('hidden');
-      showToast(`Code written in Code Space (${activeFile.name})`);
+      showToast('AI code ready — preview below, then Insert, Replace or New File', 'sparkles', 'info');
     } else if (res.explanation) {
+      showAiResult('', res.explanation, '');
       workflowPane.addLog(`AI Note: ${res.explanation.slice(0, 120)}`);
       workflowPane.render();
-      aiModal?.classList.add('hidden');
-      showToast(res.explanation.slice(0, 90));
+    } else {
+      showToast('AI returned nothing — try again', 'alert', 'err');
     }
   } catch (err) {
-    showToast(err.message || 'AI Agent error');
+    showToast(err.message || 'AI Agent error', 'alert', 'err');
   } finally {
     btnAiRun.disabled = false;
-    btnAiRun.textContent = 'Generate Code with AI';
+    if (aiRunLabel) aiRunLabel.textContent = 'Generate Code with AI';
   }
+});
+
+// AI result actions: Insert at cursor / Replace file / New file / Copy / Mini Screen
+function requireAiCode() {
+  if (!lastAiResult || !lastAiResult.code) {
+    showToast('Generate code first, then use these actions', 'alert', 'err');
+    return null;
+  }
+  return lastAiResult;
+}
+
+document.getElementById('btn-ai-insert')?.addEventListener('click', async () => {
+  const result = requireAiCode();
+  if (!result) return;
+  if (activeFile.isBinary) {
+    showToast('Cannot insert into a binary file — use New File instead', 'alert', 'err');
+    return;
+  }
+  codeEditor.insertAtCursor(result.code);
+  activeFile.content = codeEditor.getValue();
+  await saveWorkspaceFile(activeFile);
+  aiModal?.classList.add('hidden');
+  switchMode('code');
+  showToast(`Inserted into ${activeFile.name} at cursor`);
+  workflowPane.addLog(`AI code inserted into ${activeFile.name}.`);
+  workflowPane.render();
+});
+
+document.getElementById('btn-ai-replace')?.addEventListener('click', async () => {
+  const result = requireAiCode();
+  if (!result) return;
+  if (activeFile.isBinary) {
+    showToast('Cannot replace a binary file — use New File instead', 'alert', 'err');
+    return;
+  }
+  codeEditor.setDocument(result.code, activeFile.name);
+  activeFile.content = result.code;
+  await saveWorkspaceFile(activeFile);
+  aiModal?.classList.add('hidden');
+  switchMode('code');
+  showToast(`Replaced ${activeFile.name} with AI code`);
+  workflowPane.addLog(`AI code replaced ${activeFile.name}.`);
+  workflowPane.render();
+});
+
+document.getElementById('btn-ai-newfile')?.addEventListener('click', async () => {
+  const result = requireAiCode();
+  if (!result) return;
+  const outName = `ai_code_${Date.now().toString().slice(-4)}.${result.ext || 'txt'}`;
+  await openFileRecord({ name: outName, content: result.code, isBinary: false });
+  aiModal?.classList.add('hidden');
+  switchMode('code');
+  showToast(`Created ${outName} from AI code`);
+  workflowPane.addLog(`AI code saved as new file ${outName}.`);
+  workflowPane.render();
+});
+
+document.getElementById('btn-ai-copy')?.addEventListener('click', async () => {
+  const result = requireAiCode();
+  if (!result) return;
+  const ok = await copyTextToClipboard(result.code);
+  showToast(ok ? 'AI code copied to clipboard' : 'Failed to copy AI code', ok ? 'copy' : 'alert', ok ? '' : 'err');
+});
+
+document.getElementById('btn-ai-toggle-emu')?.addEventListener('click', () => {
+  const result = requireAiCode();
+  if (!result || !aiEmuWrap) return;
+  const btn = document.getElementById('btn-ai-toggle-emu');
+  if (!aiEmuWrap.classList.contains('hidden')) {
+    aiEmuWrap.classList.add('hidden');
+    btn?.classList.remove('is-on');
+    return;
+  }
+  const previewName = `ai_preview.${result.ext || 'txt'}`;
+  aiEmuWrap.innerHTML =
+    '<div class="ai-mini-emulator">' +
+    '<div class="ai-emu-bar"><span class="ai-emu-dot"></span><span class="ai-emu-title"></span>' +
+    svgIcon('smartphone') +
+    '</div><iframe class="ai-emu-frame" sandbox="allow-scripts allow-same-origin" title="Mini Screen Preview"></iframe></div>';
+  const titleEl = aiEmuWrap.querySelector('.ai-emu-title');
+  if (titleEl) titleEl.textContent = previewName;
+  const frame = aiEmuWrap.querySelector('.ai-emu-frame');
+  if (frame) renderPreview(frame, result.code, detectFileCategory(previewName), previewName);
+  aiEmuWrap.classList.remove('hidden');
+  btn?.classList.add('is-on');
 });
 
 // AI Studio Tabs (Android App Builder vs Code Assistant)
@@ -849,8 +977,9 @@ btnAbGenerate?.addEventListener('click', async () => {
   const appLanguage = abLangSelect?.value || 'java';
   const description = abDescInput?.value.trim() || 'Complete Android Studio mobile app';
 
+  const abGenerateLabel = document.getElementById('ab-generate-label');
   btnAbGenerate.disabled = true;
-  btnAbGenerate.textContent = '⏳ Creating Project in Code Space & Workflow...';
+  if (abGenerateLabel) abGenerateLabel.textContent = 'Creating Project…';
 
   try {
     const project = await buildCompleteAndroidAppProject({
@@ -902,7 +1031,8 @@ btnAbGenerate?.addEventListener('click', async () => {
     showToast(err.message || 'Failed to generate Android project');
   } finally {
     btnAbGenerate.disabled = false;
-    btnAbGenerate.textContent = '🚀 Build Complete Android Studio App';
+    if (abGenerateLabel) abGenerateLabel.textContent = 'Build Complete Android Studio App';
+    else btnAbGenerate.innerHTML = svgIcon('zap') + '<span>Build Complete Android Studio App</span>';
   }
 });
 

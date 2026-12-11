@@ -1,4 +1,4 @@
-import { buildProjectZipBytes } from './zipExport.js';
+import { buildProjectZipBytes, crc32Bytes } from './zipExport.js';
 
 export function buildDebugProjectArchiveBytes({ appName = 'OmniFileApp', packageName = 'com.omnifile.app', files = [] }) {
   const cleanPkg = String(packageName || 'com.omnifile.app').replace(/[^a-zA-Z0-9._]/g, '');
@@ -19,7 +19,7 @@ export function buildDebugProjectArchiveBytes({ appName = 'OmniFileApp', package
   ];
 
   const zipBytes = buildProjectZipBytes(entries);
-  return { bytes: zipBytes, entryCount: entries.length };
+  return { bytes: zipBytes, entryCount: entries.length, checksum: crc32Bytes(zipBytes) };
 }
 
 export const buildDebugApkArchiveBytes = buildDebugProjectArchiveBytes;

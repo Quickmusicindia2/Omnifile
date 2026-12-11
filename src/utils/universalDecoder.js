@@ -149,7 +149,7 @@ export function decodeAndroidBinaryXmlToText(bytes) {
       const pad = '  '.repeat(indent);
       const attrs = [];
 
-      const attrBase = offset + 8 + attrStart;
+      const attrBase = offset + 16 + attrStart;
       for (let a = 0; a < attrCount; a++) {
         const aOff = attrBase + a * attrSize;
         if (aOff + 20 > offset + chunkSize) break;

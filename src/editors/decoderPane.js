@@ -213,23 +213,23 @@ export class UniversalDecoderController {
         <div class="wf-top-card">
           <div class="wf-title-row">
             <div>
-              <h4 class="wf-title">🔓 Universal File Decoder</h4>
+              <h4 class="wf-title"><svg class="ic sm"><use href="#i-unlock"/></svg>Universal File Decoder</h4>
               <div class="wf-sub">File: <strong>${escHtml(r.filename)}</strong> (${r.sizeBytes.toLocaleString()} bytes)</div>
               <div class="wf-sub">Detected Format: <strong style="color:#38bdf8;">${escHtml(r.detectedType)}</strong></div>
             </div>
             <div class="wf-top-btns">
-              <button id="dec-btn-to-code" class="pill-btn sm">📝 Open Decoded in Code Space</button>
-              <button id="dec-btn-save-txt" class="pill-btn sm primary">💾 Save Decoded (.txt)</button>
+              <button id="dec-btn-to-code" class="pill-btn sm">Open Decoded in Code Space</button>
+              <button id="dec-btn-save-txt" class="pill-btn sm primary">Save Decoded (.txt)</button>
             </div>
           </div>
 
           <div class="dec-subtabs">
-            <button class="pill-btn sm ${this.activeSubTab === 'slides' ? 'primary' : ''}" data-dtab="slides">📑 Slides / Content (${slidesCount})</button>
-            <button class="pill-btn sm ${this.activeSubTab === 'archive' ? 'primary' : ''}" data-dtab="archive">📦 Package Files (${entriesCount})</button>
-            <button class="pill-btn sm ${this.activeSubTab === 'strings' ? 'primary' : ''}" data-dtab="strings">🔤 Strings (${stringsCount})</button>
-            <button class="pill-btn sm ${this.activeSubTab === 'auto' ? 'primary' : ''}" data-dtab="auto">📄 Text / Charset</button>
-            <button class="pill-btn sm ${this.activeSubTab === 'hex' ? 'primary' : ''}" data-dtab="hex">🔢 Hex Bytes</button>
-            <button class="pill-btn sm ${this.activeSubTab === 'codec' ? 'primary' : ''}" data-dtab="codec">⚙ Base64 / Hex / JWT</button>
+            <button class="pill-btn sm ${this.activeSubTab === 'slides' ? 'primary' : ''}" data-dtab="slides"><svg class="ic sm"><use href="#i-presentation"/></svg><span>Slides / Content (${slidesCount})</span></button>
+            <button class="pill-btn sm ${this.activeSubTab === 'archive' ? 'primary' : ''}" data-dtab="archive"><svg class="ic sm"><use href="#i-package"/></svg><span>Package Files (${entriesCount})</span></button>
+            <button class="pill-btn sm ${this.activeSubTab === 'strings' ? 'primary' : ''}" data-dtab="strings"><svg class="ic sm"><use href="#i-type"/></svg><span>Strings (${stringsCount})</span></button>
+            <button class="pill-btn sm ${this.activeSubTab === 'auto' ? 'primary' : ''}" data-dtab="auto"><svg class="ic sm"><use href="#i-file-text"/></svg><span>Text / Charset</span></button>
+            <button class="pill-btn sm ${this.activeSubTab === 'hex' ? 'primary' : ''}" data-dtab="hex"><svg class="ic sm"><use href="#i-key"/></svg><span>Hex Bytes</span></button>
+            <button class="pill-btn sm ${this.activeSubTab === 'codec' ? 'primary' : ''}" data-dtab="codec"><svg class="ic sm"><use href="#i-ext"/></svg><span>Base64 / Hex / JWT</span></button>
           </div>
         </div>
 

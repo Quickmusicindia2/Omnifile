@@ -10,7 +10,7 @@ const CRC_TABLE = (() => {
   return table;
 })();
 
-function crc32(bytes) {
+export function crc32Bytes(bytes) {
   let c = 0xffffffff;
   for (let i = 0; i < bytes.length; i++) {
     c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
@@ -28,7 +28,7 @@ export function buildProjectZipBytes(files) {
     const cleanPath = String(file.path || 'file.txt').replace(/^\/+/, '');
     const nameBytes = encoder.encode(cleanPath);
     const dataBytes = file.content instanceof Uint8Array ? file.content : encoder.encode(String(file.content || ''));
-    const checksum = crc32(dataBytes);
+    const checksum = crc32Bytes(dataBytes);
 
     const localHeader = new Uint8Array(30 + nameBytes.length);
     const lv = new DataView(localHeader.buffer);

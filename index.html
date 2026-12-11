@@ -3,26 +3,90 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#070b16" />
   <title>OmniFile Studio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Cpath d='M12 22c0-2.2 1.8-4 4-4h11l4 4h17c2.2 0 4 1.8 4 4v20c0 2.2-1.8 4-4 4H16c-2.2 0-4-1.8-4-4V22z' fill='%232563eb'/%3E%3Cpath d='M22 14h18v12H22z' fill='%23f8fafc'/%3E%3Cpath d='M36 14l4 4h-4z' fill='%2314b8a6'/%3E%3Ccircle cx='25' cy='38' r='7.5' fill='none' stroke='%23ffffff' stroke-width='4'/%3E%3Cpath d='M34 44l14-14m0 0h-8m8 0v8' stroke='%2338bdf8' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
 </head>
 <body>
+  <!-- ===== SVG Icon Sprite (stroke icons, 24x24) ===== -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/><path d="M5 16l.7 1.8 1.8.7-1.8.7L5 21l-.7-1.8-1.8-.7 1.8-.7L5 16z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-chev-l" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></symbol>
+    <symbol id="i-chev-r" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></symbol>
+    <symbol id="i-chev-d" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M2 12h20"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7.1 10-7.1S22 12 22 12s-3.5 7.1-10 7.1S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-workflow" viewBox="0 0 24 24"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></symbol>
+    <symbol id="i-braces" viewBox="0 0 24 24"><path d="M8 3H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1"/><path d="M16 3h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9.5 4v16"/></symbol>
+    <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></symbol>
+    <symbol id="i-file-plus" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></symbol>
+    <symbol id="i-pen-line" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-pen-tool" viewBox="0 0 24 24"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.6 7.6"/><circle cx="11" cy="11" r="2"/></symbol>
+    <symbol id="i-select" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="4 3"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-4.35-4.35a2 2 0 0 0-2.83 0L6 18.5"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+    <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+    <symbol id="i-trending" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.6 1 1.3 1 2.3h6c0-1 .4-1.7 1-2.3A7 7 0 0 0 12 2z"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></symbol>
+    <symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></symbol>
+    <symbol id="i-presentation" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M8 21h8"/><path d="M7 13.5l3-3 2.5 2L17 8"/></symbol>
+    <symbol id="i-type" viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></symbol>
+    <symbol id="i-hash" viewBox="0 0 24 24"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 10-10M16 4l3 3M20 3l1.5 1.5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+    <symbol id="i-wrap" viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"/><path d="M20 20h-7a4 4 0 0 1-4-4V9"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+  </svg>
+
   <div id="app">
     <!-- Top Header -->
     <header class="topbar">
       <div class="topbar-left">
         <button id="btn-drawer" class="app-brand-mark-btn" title="Saved Files & Storage" aria-label="Saved Files & Storage">
-          <svg width="26" height="26" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <svg width="26" height="26" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="brandGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#7c3aed"/>
+              </linearGradient>
+            </defs>
             <rect width="64" height="64" rx="16" fill="#0f172a"/>
-            <path d="M12 22c0-2.2 1.8-4 4-4h11l4 4h17c2.2 0 4 1.8 4 4v20c0 2.2-1.8 4-4 4H16c-2.2 0-4-1.8-4-4V22z" fill="#2563eb"/>
+            <path d="M12 22c0-2.2 1.8-4 4-4h11l4 4h17c2.2 0 4 1.8 4 4v20c0 2.2-1.8 4-4 4H16c-2.2 0-4-1.8-4-4V22z" fill="url(#brandGrad)"/>
             <path d="M22 14h18v12H22z" fill="#f8fafc"/>
             <path d="M36 14l4 4h-4z" fill="#14b8a6"/>
             <circle cx="25" cy="38" r="7.5" stroke="#ffffff" stroke-width="4"/>
             <path d="M34 44L48 30M48 30H40M48 30V38" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </button>
-        <button id="btn-ai-agent" class="pill-btn sm ai-btn" title="AI Coding Agent (All Languages)">✨ AI</button>
+        <button id="btn-ai-agent" class="pill-btn sm ai-btn" title="AI Coding Agent (All Languages)"><svg class="ic sm"><use href="#i-sparkles"/></svg><span>AI Studio</span></button>
         <div class="file-meta">
           <span id="current-filename" class="filename">welcome.html</span>
           <span id="current-badge" class="badge">HTML</span>
@@ -30,11 +94,11 @@
       </div>
 
       <div class="topbar-actions more-menu-wrap">
-        <button id="btn-more-menu" class="icon-btn" title="More Actions (New, Open, Save)" aria-label="More Actions" aria-expanded="false">⋮</button>
+        <button id="btn-more-menu" class="icon-btn" title="More Actions (New, Open, Save)" aria-label="More Actions" aria-expanded="false"><svg class="ic"><use href="#i-dots"/></svg></button>
         <div id="more-menu-dropdown" class="more-menu-dropdown hidden" role="menu">
-          <button id="btn-new-file" class="more-menu-item" role="menuitem" title="New File">+ New File</button>
-          <button id="btn-open-file" class="more-menu-item" role="menuitem" title="Open from Device Storage">📂 Open File</button>
-          <button id="btn-download" class="more-menu-item primary" role="menuitem" title="Save / Download to Storage">💾 Save File</button>
+          <button id="btn-new-file" class="more-menu-item" role="menuitem" title="New File"><svg class="ic sm"><use href="#i-plus"/></svg><span>New File</span></button>
+          <button id="btn-open-file" class="more-menu-item" role="menuitem" title="Open from Device Storage"><svg class="ic sm"><use href="#i-folder"/></svg><span>Open File</span></button>
+          <button id="btn-download" class="more-menu-item primary" role="menuitem" title="Save / Download to Storage"><svg class="ic sm"><use href="#i-download"/></svg><span>Save File</span></button>
         </div>
       </div>
     </header>
@@ -42,19 +106,19 @@
     <!-- Mode Switcher Bar (Code View / Preview / Table / PDF Edit) -->
     <nav id="mode-bar" class="mode-bar">
       <div class="mode-tabs" id="mode-tabs">
-        <button class="mode-tab active" data-mode="code">Code View</button>
-        <button class="mode-tab" data-mode="preview">Preview</button>
-        <button class="mode-tab" data-mode="decoder">Decoder</button>
-        <button class="mode-tab" data-mode="workflow">Workflow</button>
-        <button class="mode-tab hidden" data-mode="java">Java Viewer</button>
-        <button class="mode-tab hidden" data-mode="table">Table Grid</button>
-        <button class="mode-tab hidden" data-mode="pdf">PDF Editor</button>
+        <button class="mode-tab active" data-mode="code"><svg class="ic sm"><use href="#i-code"/></svg><span>Code</span></button>
+        <button class="mode-tab" data-mode="preview"><svg class="ic sm"><use href="#i-eye"/></svg><span>Preview</span></button>
+        <button class="mode-tab" data-mode="decoder"><svg class="ic sm"><use href="#i-unlock"/></svg><span>Decoder</span></button>
+        <button class="mode-tab" data-mode="workflow"><svg class="ic sm"><use href="#i-workflow"/></svg><span>Workflow</span></button>
+        <button class="mode-tab hidden" data-mode="java"><svg class="ic sm"><use href="#i-braces"/></svg><span>Java</span></button>
+        <button class="mode-tab hidden" data-mode="table"><svg class="ic sm"><use href="#i-table"/></svg><span>Table</span></button>
+        <button class="mode-tab hidden" data-mode="pdf"><svg class="ic sm"><use href="#i-file-text"/></svg><span>PDF</span></button>
       </div>
       <div class="mode-tools">
-        <button id="btn-copy-code" class="pill-btn sm" title="Copy Full Code to Clipboard">📋 Copy</button>
-        <button id="btn-find" class="icon-btn sm" title="Find & Replace">🔍</button>
-        <button id="btn-wrap" class="icon-btn sm" title="Toggle Word Wrap">↩</button>
-        <button id="btn-theme" class="icon-btn sm" title="Toggle Dark/Light Theme">◐</button>
+        <button id="btn-copy-code" class="pill-btn sm" title="Copy Full Code to Clipboard"><svg class="ic sm"><use href="#i-copy"/></svg><span id="copy-label">Copy</span></button>
+        <button id="btn-find" class="icon-btn sm" title="Find & Replace" aria-label="Find and Replace"><svg class="ic sm"><use href="#i-search"/></svg></button>
+        <button id="btn-wrap" class="icon-btn sm is-on" title="Toggle Word Wrap" aria-label="Toggle Word Wrap"><svg class="ic sm"><use href="#i-wrap"/></svg></button>
+        <button id="btn-theme" class="icon-btn sm" title="Toggle Dark/Light Theme" aria-label="Toggle Theme"><svg class="ic sm"><use href="#i-moon"/></svg></button>
       </div>
     </nav>
 
@@ -62,10 +126,10 @@
     <div id="find-bar" class="find-bar hidden">
       <input id="find-input" type="text" placeholder="Find..." autocomplete="off" />
       <input id="replace-input" type="text" placeholder="Replace..." autocomplete="off" />
-      <button id="btn-find-next" class="pill-btn sm">Next</button>
-      <button id="btn-replace-one" class="pill-btn sm">Replace</button>
-      <button id="btn-replace-all" class="pill-btn sm">All</button>
-      <button id="btn-find-close" class="icon-btn sm">✕</button>
+      <button id="btn-find-next" class="pill-btn sm"><svg class="ic sm"><use href="#i-chev-d"/></svg><span>Next</span></button>
+      <button id="btn-replace-one" class="pill-btn sm"><svg class="ic sm"><use href="#i-refresh"/></svg><span>Replace</span></button>
+      <button id="btn-replace-all" class="pill-btn sm"><svg class="ic sm"><use href="#i-check"/></svg><span>All</span></button>
+      <button id="btn-find-close" class="icon-btn sm" aria-label="Close Find Bar"><svg class="ic sm"><use href="#i-x"/></svg></button>
     </div>
 
     <!-- Main Workspace -->
@@ -96,10 +160,13 @@
       <!-- CSV Table Grid Container -->
       <section id="view-table" class="pane">
         <div class="csv-toolbar">
-          <button id="csv-add-row" class="pill-btn sm">+ Row</button>
-          <button id="csv-add-col" class="pill-btn sm">+ Col</button>
-          <button id="csv-del-row" class="pill-btn sm danger">- Last Row</button>
-          <input id="csv-filter" type="search" placeholder="Filter rows..." />
+          <button id="csv-add-row" class="pill-btn sm"><svg class="ic sm"><use href="#i-plus"/></svg><span>Row</span></button>
+          <button id="csv-add-col" class="pill-btn sm"><svg class="ic sm"><use href="#i-plus"/></svg><span>Col</span></button>
+          <button id="csv-del-row" class="pill-btn sm danger"><svg class="ic sm"><use href="#i-minus"/></svg><span>Last Row</span></button>
+          <div class="input-with-icon">
+            <svg class="ic sm input-icon"><use href="#i-search"/></svg>
+            <input id="csv-filter" type="search" placeholder="Filter rows..." />
+          </div>
         </div>
         <div id="csv-grid-wrap" class="csv-grid-wrap"></div>
       </section>
@@ -107,28 +174,28 @@
       <!-- PDF Viewer & Editor Container -->
       <section id="view-pdf" class="pane">
         <div class="pdf-toolbar">
-          <button id="pdf-prev" class="pill-btn sm">◀</button>
+          <button id="pdf-prev" class="pill-btn sm" title="Previous Page" aria-label="Previous Page"><svg class="ic sm"><use href="#i-chev-l"/></svg></button>
           <span id="pdf-page-info" class="pdf-info">1 / 1</span>
-          <button id="pdf-next" class="pill-btn sm">▶</button>
-          <button id="pdf-zoom-out" class="pill-btn sm">-</button>
-          <button id="pdf-zoom-in" class="pill-btn sm">+</button>
-          <button id="pdf-add-text" class="pill-btn sm primary">✏ Edit Line</button>
-          <button id="pdf-boxes-toggle" class="pill-btn sm">◻ Lines</button>
-          <button id="pdf-add-image" class="pill-btn sm">🖼 + Image</button>
-          <button id="pdf-draw-toggle" class="pill-btn sm">✍ Draw</button>
-          <button id="pdf-draw-commit" class="pill-btn sm primary hidden">✓ Apply Ink</button>
-          <button id="pdf-rotate" class="pill-btn sm">↻ Rotate</button>
-          <button id="pdf-del-page" class="pill-btn sm danger">🗑 Page</button>
-          <button id="pdf-new-blank" class="pill-btn sm">+ Blank Page</button>
+          <button id="pdf-next" class="pill-btn sm" title="Next Page" aria-label="Next Page"><svg class="ic sm"><use href="#i-chev-r"/></svg></button>
+          <button id="pdf-zoom-out" class="pill-btn sm" title="Zoom Out" aria-label="Zoom Out"><svg class="ic sm"><use href="#i-minus"/></svg></button>
+          <button id="pdf-zoom-in" class="pill-btn sm" title="Zoom In" aria-label="Zoom In"><svg class="ic sm"><use href="#i-plus"/></svg></button>
+          <button id="pdf-add-text" class="pill-btn sm primary"><svg class="ic sm"><use href="#i-pen-line"/></svg><span>Edit Line</span></button>
+          <button id="pdf-boxes-toggle" class="pill-btn sm"><svg class="ic sm"><use href="#i-select"/></svg><span>Lines</span></button>
+          <button id="pdf-add-image" class="pill-btn sm"><svg class="ic sm"><use href="#i-image"/></svg><span>Image</span></button>
+          <button id="pdf-draw-toggle" class="pill-btn sm"><svg class="ic sm"><use href="#i-pen-tool"/></svg><span>Draw</span></button>
+          <button id="pdf-draw-commit" class="pill-btn sm primary hidden"><svg class="ic sm"><use href="#i-check"/></svg><span>Apply Ink</span></button>
+          <button id="pdf-rotate" class="pill-btn sm" title="Rotate Page"><svg class="ic sm"><use href="#i-rotate"/></svg><span>Rotate</span></button>
+          <button id="pdf-del-page" class="pill-btn sm danger"><svg class="ic sm"><use href="#i-trash"/></svg><span>Page</span></button>
+          <button id="pdf-new-blank" class="pill-btn sm"><svg class="ic sm"><use href="#i-file-plus"/></svg><span>Blank Page</span></button>
           <span id="pdf-tap-coords" class="pdf-coords-chip" title="Tap any line on PDF to edit">Tap a PDF line</span>
         </div>
 
         <!-- Inline Line Editor Bar (appears when a line on the PDF is tapped) -->
         <div id="pdf-inline-line-bar" class="pdf-inline-line-bar hidden">
           <input id="pdf-inline-line-input" type="text" placeholder="Edit line text here (erase or type new text)..." autocomplete="off" />
-          <button id="btn-pdf-inline-ok" class="pill-btn sm primary">✓ OK</button>
-          <button id="btn-pdf-quick-save" class="pill-btn sm">💾 Save</button>
-          <button id="btn-pdf-inline-cancel" class="icon-btn sm" title="Cancel">✕</button>
+          <button id="btn-pdf-inline-ok" class="pill-btn sm primary"><svg class="ic sm"><use href="#i-check"/></svg><span>OK</span></button>
+          <button id="btn-pdf-quick-save" class="pill-btn sm"><svg class="ic sm"><use href="#i-download"/></svg><span>Save</span></button>
+          <button id="btn-pdf-inline-cancel" class="icon-btn sm" title="Cancel" aria-label="Cancel"><svg class="ic sm"><use href="#i-x"/></svg></button>
         </div>
 
         <div id="pdf-canvas-wrap" class="pdf-canvas-wrap">
@@ -142,10 +209,14 @@
       <div class="drawer-backdrop" id="drawer-backdrop"></div>
       <div class="drawer-panel">
         <div class="drawer-header">
-          <h3>Saved Workspace Files</h3>
-          <button id="btn-drawer-close" class="icon-btn sm">✕</button>
+          <div class="drawer-title">
+            <span class="chip-icon"><svg class="ic sm"><use href="#i-folder"/></svg></span>
+            <h3>Saved Workspace Files</h3>
+          </div>
+          <button id="btn-drawer-close" class="icon-btn sm" aria-label="Close Drawer"><svg class="ic sm"><use href="#i-x"/></svg></button>
         </div>
         <div class="drawer-sub">
+          <svg class="ic sm"><use href="#i-clock"/></svg>
           <span>Files stay saved in local app storage & can be exported anytime.</span>
         </div>
         <ul id="file-list" class="file-list"></ul>
@@ -155,7 +226,10 @@
     <!-- New File Modal -->
     <div id="modal-new-file" class="modal hidden">
       <div class="modal-card">
-        <h3>Create New File</h3>
+        <div class="modal-title">
+          <span class="chip-icon"><svg class="ic sm"><use href="#i-file-plus"/></svg></span>
+          <h3>Create New File</h3>
+        </div>
         <label>File Name (with extension)
           <input id="new-file-name" type="text" placeholder="e.g. index.html, data.csv, style.css, note.pdf" />
         </label>
@@ -176,7 +250,7 @@
         </label>
         <div class="modal-actions">
           <button id="btn-new-cancel" class="pill-btn">Cancel</button>
-          <button id="btn-new-confirm" class="pill-btn primary">Create & Open</button>
+          <button id="btn-new-confirm" class="pill-btn primary"><svg class="ic sm"><use href="#i-plus"/></svg><span>Create &amp; Open</span></button>
         </div>
       </div>
     </div>
@@ -184,13 +258,16 @@
     <!-- PDF Add / Edit Text Modal -->
     <div id="modal-pdf-text" class="modal hidden">
       <div class="modal-card">
-        <h3>Add or Edit Text on PDF</h3>
-        <span class="ai-sub">Tip: Tap anywhere on the PDF page first to auto-set X & Y position. Supports Hindi & English.</span>
+        <div class="modal-title">
+          <span class="chip-icon"><svg class="ic sm"><use href="#i-pen-line"/></svg></span>
+          <h3>Add or Edit Text on PDF</h3>
+        </div>
+        <span class="ai-sub">Tip: Tap anywhere on the PDF page first to auto-set X &amp; Y position. Supports Hindi &amp; English.</span>
         <label>Text Content
           <textarea id="pdf-text-input" rows="3" placeholder="Enter new or replacement text..."></textarea>
         </label>
-        <label style="flex-direction:row;align-items:center;gap:8px;color:var(--text);">
-          <input id="pdf-text-cover" type="checkbox" checked style="width:auto;" />
+        <label class="check-row">
+          <input id="pdf-text-cover" type="checkbox" checked />
           <span>Cover / Replace existing text (white background box)</span>
         </label>
         <div id="pdf-cover-dims" class="row-2">
@@ -219,7 +296,7 @@
         </div>
         <div class="modal-actions">
           <button id="btn-pdf-text-cancel" class="pill-btn">Cancel</button>
-          <button id="btn-pdf-text-apply" class="pill-btn primary">Apply to PDF</button>
+          <button id="btn-pdf-text-apply" class="pill-btn primary"><svg class="ic sm"><use href="#i-check"/></svg><span>Apply to PDF</span></button>
         </div>
       </div>
     </div>
@@ -227,7 +304,10 @@
     <!-- PDF Insert Image Modal -->
     <div id="modal-pdf-image" class="modal hidden">
       <div class="modal-card">
-        <h3>Insert Image into PDF Page</h3>
+        <div class="modal-title">
+          <span class="chip-icon"><svg class="ic sm"><use href="#i-image"/></svg></span>
+          <h3>Insert Image into PDF Page</h3>
+        </div>
         <label>Select Image (PNG / JPG)
           <input id="pdf-image-file" type="file" accept="image/png,image/jpeg,image/webp" />
         </label>
@@ -244,7 +324,7 @@
         </label>
         <div class="modal-actions">
           <button id="btn-pdf-img-cancel" class="pill-btn">Cancel</button>
-          <button id="btn-pdf-img-apply" class="pill-btn primary">Insert Image</button>
+          <button id="btn-pdf-img-apply" class="pill-btn primary"><svg class="ic sm"><use href="#i-image"/></svg><span>Insert Image</span></button>
         </div>
       </div>
     </div>
@@ -254,20 +334,23 @@
     <div id="modal-ai-agent" class="modal hidden">
       <div class="modal-card ai-modal-card">
         <div class="ai-header">
-          <div>
-            <h3>✨ OmniFile AI Studio</h3>
-            <span class="ai-sub">Android Studio App Builder & Multi-Language AI</span>
+          <div class="modal-title">
+            <span class="chip-icon ai-chip"><svg class="ic"><use href="#i-sparkles"/></svg></span>
+            <div>
+              <h3>OmniFile AI Studio</h3>
+              <span class="ai-sub">Android Studio App Builder &amp; Multi-Language AI</span>
+            </div>
           </div>
           <div class="ai-header-btns">
-            <button id="btn-ai-settings-toggle" class="icon-btn sm" title="API Key Settings">⚙️</button>
-            <button id="btn-ai-close" class="icon-btn sm" title="Close">✕</button>
+            <button id="btn-ai-settings-toggle" class="icon-btn sm" title="API Key Settings" aria-label="API Key Settings"><svg class="ic sm"><use href="#i-sliders"/></svg></button>
+            <button id="btn-ai-close" class="icon-btn sm" title="Close" aria-label="Close"><svg class="ic sm"><use href="#i-x"/></svg></button>
           </div>
         </div>
 
         <!-- Mode Switcher inside AI Studio -->
         <div class="ai-studio-tabs">
-          <button id="tab-ai-appbuilder" class="ai-studio-tab active" data-ai-tab="appbuilder">🤖 Android App Builder</button>
-          <button id="tab-ai-code" class="ai-studio-tab" data-ai-tab="code">⚡ Code Assistant</button>
+          <button id="tab-ai-appbuilder" class="ai-studio-tab active" data-ai-tab="appbuilder"><svg class="ic sm"><use href="#i-smartphone"/></svg><span>App Builder</span></button>
+          <button id="tab-ai-code" class="ai-studio-tab" data-ai-tab="code"><svg class="ic sm"><use href="#i-terminal"/></svg><span>Code Assistant</span></button>
         </div>
 
         <!-- Optional Gemini API Key Config -->
@@ -306,11 +389,11 @@
             </select>
           </label>
 
-          <label>App Features & Idea
+          <label>App Features &amp; Idea
             <textarea id="ab-desc-input" rows="3" placeholder="Describe the complete Android app you want AI to build (screens, buttons, logic, database, etc.)..."></textarea>
           </label>
 
-          <button id="btn-ab-generate" class="pill-btn primary ai-run-btn">🚀 Build Complete Android Studio App</button>
+          <button id="btn-ab-generate" class="pill-btn primary ai-run-btn"><svg class="ic sm"><use href="#i-zap"/></svg><span id="ab-generate-label">Build Complete Android Studio App</span></button>
 
                   </div>
 
@@ -334,28 +417,29 @@
             </select>
 
             <select id="ai-action-select" title="Task Type">
-              <option value="generate">⚡ Write New Code</option>
-              <option value="fix">🛠 Fix / Debug Code</option>
-              <option value="optimize">🚀 Optimize Code</option>
-              <option value="comment">📝 Add Comments</option>
-              <option value="explain">💡 Explain Code</option>
+              <option value="generate">Write New Code</option>
+              <option value="fix">Fix / Debug Code</option>
+              <option value="optimize">Optimize Code</option>
+              <option value="comment">Add Comments</option>
+              <option value="explain">Explain Code</option>
             </select>
           </div>
 
           <textarea id="ai-prompt-input" rows="3" placeholder="Describe the code you want (e.g., 'Create a Java login validator class' or 'Write a Python REST API scraper')..."></textarea>
 
-          <button id="btn-ai-run" class="pill-btn primary ai-run-btn">Generate Code with AI</button>
+          <button id="btn-ai-run" class="pill-btn primary ai-run-btn"><svg class="ic sm"><use href="#i-zap"/></svg><span id="ai-run-label">Generate Code with AI</span></button>
 
           <!-- AI Response & Generated Code Output -->
           <div id="ai-result-box" class="ai-result-box hidden">
             <div id="ai-explanation" class="ai-explanation"></div>
+            <div id="ai-emu-wrap" class="hidden"></div>
             <div id="ai-code-container" class="ai-code-container hidden">
               <div class="ai-code-actions">
-                <button id="btn-ai-insert" class="pill-btn sm primary">+ Insert</button>
-                <button id="btn-ai-replace" class="pill-btn sm">↻ Replace File</button>
-                <button id="btn-ai-newfile" class="pill-btn sm">📄 New File</button>
-                <button id="btn-ai-copy" class="pill-btn sm">📋 Copy</button>
-                <button id="btn-ai-toggle-emu" class="pill-btn sm">📱 Mini Screen</button>
+                <button id="btn-ai-insert" class="pill-btn sm primary"><svg class="ic sm"><use href="#i-plus"/></svg><span>Insert</span></button>
+                <button id="btn-ai-replace" class="pill-btn sm"><svg class="ic sm"><use href="#i-refresh"/></svg><span>Replace File</span></button>
+                <button id="btn-ai-newfile" class="pill-btn sm"><svg class="ic sm"><use href="#i-file-plus"/></svg><span>New File</span></button>
+                <button id="btn-ai-copy" class="pill-btn sm"><svg class="ic sm"><use href="#i-copy"/></svg><span>Copy</span></button>
+                <button id="btn-ai-toggle-emu" class="pill-btn sm"><svg class="ic sm"><use href="#i-monitor"/></svg><span>Mini Screen</span></button>
               </div>
 
               <pre id="ai-code-output" class="ai-code-output"></pre>
@@ -369,7 +453,7 @@
     <input id="native-file-input" type="file" class="hidden" accept="*/*" />
 
     <!-- Toast Notification -->
-    <div id="toast" class="toast hidden"></div>
+    <div id="toast" class="toast hidden" role="status"></div>
   </div>
 
   <script type="module" src="/src/main.js"></script>

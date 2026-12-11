@@ -93,7 +93,7 @@ export class WorkflowPaneController {
           </div>`
           )
           .join('')
-      : `<div class="wf-empty">No workflow files yet. Use <strong>✨ AI</strong> to build an app or open/create files in Code Space.</div>`;
+      : `<div class="wf-empty"><span class="ic lg" style="color:var(--muted);display:block;margin:8px auto;"><use href="#i-workflow"/></span><strong style="display:block;margin-top:6px;text-align:center">No workflow files yet</strong><div class="wf-sub" style="text-align:center">Use <strong>AI Studio</strong> to build an app or open/create files in Code Space.</div></div>`;
 
     const logsHtml = this.logs.map((l) => `<div class="wf-log-line">${escHtml(l)}</div>`).join('');
 
@@ -102,14 +102,14 @@ export class WorkflowPaneController {
         <div class="wf-top-card">
           <div class="wf-title-row">
             <div>
-              <h4 class="wf-title">⚙ APK Build & Project Workflow</h4>
+              <h4 class="wf-title"><svg class="ic sm"><use href="#i-workflow"/></svg>APK Build & Project Workflow</h4>
               <div class="wf-sub">Project: <strong>${escHtml(this.projectTitle)}</strong> • Files: <strong>${this.files.length}</strong></div>
               <div class="wf-sub">Installable APKs are compiled by Android SDK/Gradle (GitHub Actions). Phone export saves a <strong>.zip</strong> source package.</div>
             </div>
             <div class="wf-top-btns">
-              <button id="wf-toggle-gh" class="icon-btn sm" title="GitHub Actions Settings">⚙️</button>
+              <button id="wf-toggle-gh" class="icon-btn sm" title="GitHub Actions Settings" aria-label="Settings"><svg class="ic sm"><use href="#i-sliders"/></svg></button>
               <button id="wf-btn-build-apk" class="pill-btn sm primary" ${this.isBuilding ? 'disabled' : ''}>
-                ${this.isBuilding ? '⏳ Working...' : '📦 Export Project ZIP / Trigger Build'}
+                ${this.isBuilding ? 'Working...' : 'Export Project ZIP / Trigger Build'}
               </button>
             </div>
           </div>
@@ -134,7 +134,7 @@ export class WorkflowPaneController {
           ${
             this.lastBundleInfo
               ? `<div class="wf-apk-banner">
-                  <span>📦 <strong>${escHtml(this.lastBundleInfo.fileName)}</strong> (${escHtml(this.lastBundleInfo.location || 'Saved to Storage')})</span>
+                  <span><svg class="ic sm"><use href="#i-package"/></svg> <strong>${escHtml(this.lastBundleInfo.fileName)}</strong> (${escHtml(this.lastBundleInfo.location || 'Saved to Storage')})</span>
                 </div>`
               : ''
           }
