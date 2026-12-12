@@ -31,6 +31,7 @@ import { UniversalDecoderController } from './editors/decoderPane.js';
 import { isAndroidBinaryXml, decodeAndroidBinaryXmlToText } from './utils/universalDecoder.js';
 import { buildDebugProjectArchiveBytes } from './utils/apkBuilder.js';
 import { installSharedFileWatcher } from './utils/incomingShare.js';
+import { buildKotlinMultiplatformProject } from './utils/kmpProject.js';
 
 // State
 let activeFile = {
@@ -816,8 +817,49 @@ const aiCodeContainer = document.getElementById('ai-code-container');
 const aiCodeOutput = document.getElementById('ai-code-output');
 const aiEmuWrap = document.getElementById('ai-emu-wrap');
 
-function showAiResult(code, explanation, ext) {
-  lastAiResult = code ? { code, ext: ext || 'txt', explanation: explanation || '' } : null;
+// Save a multi-file generated project into the workspace and the workflow pane.
+async function applyGeneratedProject(project) {
+  if (!project || !Array.isArray(project.files) || !project.files.length) return;
+  currentProjectName = project.appName || currentProjectName;
+
+  const wfItems = [];
+  let primaryRecord = null;
+  for (const file of project.files) {
+    const shortName = (file.path || 'file.txt').split('/').pop() || 'file.txt';
+    const record = { name: shortName, content: file.content || '', isBinary: false };
+    await saveWorkspaceFile(record);
+    wfItems.push({
+      path: file.path || shortName,
+      name: shortName,
+      content: file.content || '',
+      status: 'Created'
+    });
+    if (shortName === 'App.kt' && !primaryRecord) primaryRecord = record;
+  }
+
+  workflowPane.setProjectFiles(currentProjectName, wfItems);
+  await refreshFileDrawer();
+
+  if (primaryRecord) {
+    activeFile = primaryRecord;
+    if (elFilename) elFilename.textContent = primaryRecord.name;
+    if (elBadge) elBadge.textContent = getExtension(primaryRecord.name).toUpperCase();
+    const modes = getAvailableModes(primaryRecord.name);
+    modeTabs.forEach((btn) => btn.classList.toggle('hidden', !modes.includes(btn.dataset.mode)));
+    codeEditor.setDocument(primaryRecord.content, primaryRecord.name);
+  }
+
+  showToast(
+    `Saved ${wfItems.length} project files — Mini Screen for preview, Workflow → Run Debug APK for build`,
+    'sparkles',
+    'info'
+  );
+}
+
+function showAiResult(code, explanation, ext, project = null) {
+  lastAiResult = code
+    ? { code, ext: ext || 'txt', explanation: explanation || '', project }
+    : null;
   if (aiExplanationEl) aiExplanationEl.textContent = explanation || '';
   if (aiCodeOutput) aiCodeOutput.textContent = code || '';
   aiResultBox?.classList.remove('hidden');
@@ -847,7 +889,11 @@ btnAiRun?.addEventListener('click', async () => {
     });
 
     if (res.code) {
-      showAiResult(res.code, res.explanation, res.suggestedExt);
+      showAiResult(res.code, res.explanation, res.suggestedExt, res.project);
+      if (res.project) {
+        workflowPane.addLog(res.explanation || `Generated project: ${res.project.appName}`);
+        await applyGeneratedProject(res.project);
+      }
       workflowPane.addLog(`AI generated ${res.code.length} chars — awaiting Insert / Replace / New File.`);
       workflowPane.render();
       showToast('AI code ready — preview below, then Insert, Replace or New File', 'sparkles', 'info');
@@ -937,7 +983,9 @@ document.getElementById('btn-ai-toggle-emu')?.addEventListener('click', () => {
     btn?.classList.remove('is-on');
     return;
   }
-  const previewName = `ai_preview.${result.ext || 'txt'}`;
+  const previewName = result.project
+    ? `${result.project.appName || 'App'} (Android + iOS)`
+    : `ai_preview.${result.ext || 'txt'}`;
   aiEmuWrap.innerHTML =
     '<div class="ai-mini-emulator">' +
     '<div class="ai-emu-bar"><span class="ai-emu-dot"></span><span class="ai-emu-title"></span>' +
@@ -946,7 +994,13 @@ document.getElementById('btn-ai-toggle-emu')?.addEventListener('click', () => {
   const titleEl = aiEmuWrap.querySelector('.ai-emu-title');
   if (titleEl) titleEl.textContent = previewName;
   const frame = aiEmuWrap.querySelector('.ai-emu-frame');
-  if (frame) renderPreview(frame, result.code, detectFileCategory(previewName), previewName);
+  if (frame) {
+    if (result.project && result.project.previewHtml) {
+      renderPreview(frame, result.project.previewHtml, 'html', previewName);
+    } else {
+      renderPreview(frame, result.code, detectFileCategory(previewName), previewName);
+    }
+  }
   aiEmuWrap.classList.remove('hidden');
   btn?.classList.add('is-on');
 });
@@ -983,12 +1037,23 @@ btnAbGenerate?.addEventListener('click', async () => {
   if (abGenerateLabel) abGenerateLabel.textContent = 'Creating Project…';
 
   try {
-    const project = await buildCompleteAndroidAppProject({
-      appName,
-      packageName: pkgName,
-      appLanguage,
-      description
-    });
+    const project =
+      appLanguage === 'kmp'
+        ? buildKotlinMultiplatformProject({ appName, packageName: pkgName, description })
+        : await buildCompleteAndroidAppProject({
+            appName,
+            packageName: pkgName,
+            appLanguage,
+            description
+          });
+
+    if (appLanguage === 'kmp') {
+      await applyGeneratedProject(project);
+      aiModal?.classList.add('hidden');
+      switchMode('code');
+      showToast(`Created ${project.files.length} Kotlin Multiplatform files — Mini Screen for preview`, 'sparkles', 'info');
+      return;
+    }
 
     currentProjectName = project.appName || appName;
     const wfItems = [];

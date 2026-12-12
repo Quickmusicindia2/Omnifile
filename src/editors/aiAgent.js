@@ -1,4 +1,5 @@
 import { getExtension } from '../utils/fileTypes.js';
+import { buildKotlinMultiplatformProject } from '../utils/kmpProject.js';
 
 const NL = String.fromCharCode(10);
 const STORAGE_KEY_API = 'omnifile_ai_gemini_key';
@@ -67,6 +68,368 @@ function getExtForLang(lang) {
 
 function splitLines(text) {
   return String(text || '').replace(/\r\n/g, NL).split(NL);
+}
+
+function escapeHtml(text) {
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function promptHas(text, words) {
+  return words.some((word) => text.includes(word));
+}
+
+// The offline agent cannot call an LLM. Instead of echoing the request into a
+// placeholder page, it recognises common app ideas (Hinglish or English) and
+// emits a small, working HTML app the user can actually preview and edit.
+function buildVoiceChatApp() {
+  return `<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Awaaz Voice Chat</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; height:100vh; display:flex; flex-direction:column; font-family:system-ui,sans-serif; background:#0f172a; color:#e2e8f0; }
+  header { display:flex; align-items:center; gap:10px; padding:14px 16px; background:#1e293b; border-bottom:1px solid #334155; }
+  header b { font-size:16px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#22c55e; }
+  #status { margin-left:auto; font-size:12px; color:#94a3b8; }
+  #log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .bubble { max-width:82%; padding:10px 14px; border-radius:14px; font-size:14px; line-height:1.45; }
+  .user { align-self:flex-end; background:#3b82f6; color:#fff; border-bottom-right-radius:4px; }
+  .bot { align-self:flex-start; background:#334155; border-bottom-left-radius:4px; }
+  footer { display:flex; gap:8px; align-items:center; padding:10px; background:#1e293b; border-top:1px solid #334155; }
+  input { flex:1; min-width:0; padding:11px 14px; border-radius:22px; border:1px solid #475569; background:#0f172a; color:#f8fafc; font-size:14px; outline:none; }
+  button { border:0; border-radius:22px; padding:11px 16px; background:#3b82f6; color:#fff; font-size:14px; font-weight:700; cursor:pointer; }
+  #mic { min-width:52px; background:#6366f1; font-size:18px; }
+  #mic.listening { background:#ef4444; animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity:.55; } }
+  .hint { padding:0 10px 10px; text-align:center; font-size:11px; color:#64748b; }
+</style>
+</head>
+<body>
+<header><span class="dot"></span><b>Awaaz Voice Chat</b><span id="status">Mic dabayein aur bolein</span></header>
+<div id="log"></div>
+<footer>
+  <button id="mic" title="Bolne ke liye dabayein">MIC</button>
+  <input id="text" placeholder="Ya likh kar bhejein..." />
+  <button id="send">Bhejein</button>
+</footer>
+<div class="hint">Offline demo &middot; Gemini API key se aur smart replies</div>
+<script>
+(function () {
+  var log = document.getElementById('log');
+  var status = document.getElementById('status');
+  var mic = document.getElementById('mic');
+  var input = document.getElementById('text');
+
+  function add(text, who) {
+    var bubble = document.createElement('div');
+    bubble.className = 'bubble ' + who;
+    bubble.textContent = text;
+    log.appendChild(bubble);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function speak(text) {
+    if (!('speechSynthesis' in window)) return;
+    try {
+      var utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'hi-IN';
+      speechSynthesis.cancel();
+      speechSynthesis.speak(utterance);
+    } catch (err) {}
+  }
+
+  function reply(text) {
+    var t = String(text || '').toLowerCase();
+    if (/namaste|namaskar|hello|hi|hey/.test(t)) return 'Namaste! Main Awaaz Voice Chat hoon. Aap kya poochna chahte hain?';
+    if (/kaise ho|how are you/.test(t)) return 'Main bilkul theek hoon, dhanyavaad! Aap apni baat karein.';
+    if (/kitne baje|time|samay/.test(t)) return 'Abhi ' + new Date().toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' }) + ' baj rahe hain.';
+    if (/dhanyavaad|shukriya|thank/.test(t)) return 'Koi baat nahi! Aur kuch poochhna hai?';
+    if (/madad|help|kya kar/.test(t)) return 'Bas mic dabayein aur bolein — main aapki awaaz ko text banakar jawab dunga.';
+    return 'Aapne kaha: ' + text + '. Main offline mode me hoon; Gemini API key add karne par smart jawab milega.';
+  }
+
+  function send(text) {
+    text = String(text || '').trim();
+    if (!text) return;
+    add(text, 'user');
+    input.value = '';
+    var answer = reply(text);
+    setTimeout(function () { add(answer, 'bot'); speak(answer); status.textContent = 'Mic dabayein aur bolein'; }, 350);
+  }
+
+  document.getElementById('send').addEventListener('click', function () { send(input.value); });
+  input.addEventListener('keydown', function (event) { if (event.key === 'Enter') send(input.value); });
+
+  var SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SpeechRecognitionClass) {
+    var recognition = new SpeechRecognitionClass();
+    recognition.lang = 'hi-IN';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.onstart = function () { mic.classList.add('listening'); status.textContent = 'Sun raha hoon...'; };
+    recognition.onresult = function (event) {
+      var transcript = '';
+      for (var i = 0; i < event.results.length; i++) transcript += event.results[i][0].transcript;
+      if (event.results[event.results.length - 1].isFinal) {
+        mic.classList.remove('listening');
+        send(transcript);
+      } else {
+        input.value = transcript;
+        status.textContent = transcript;
+      }
+    };
+    recognition.onerror = function (event) { mic.classList.remove('listening'); status.textContent = 'Mic error: ' + event.error; };
+    recognition.onend = function () { mic.classList.remove('listening'); };
+    mic.addEventListener('click', function () { try { recognition.start(); } catch (err) { status.textContent = 'Mic already running'; } });
+  } else {
+    mic.addEventListener('click', function () { status.textContent = 'Speech API nahi mila — text se baat karein'; input.focus(); });
+  }
+
+  add('Namaste! Main Awaaz Voice Chat hoon. Mic dabayein ya niche likhein.', 'bot');
+})();
+</script>
+</body>
+</html>`;
+}
+
+function buildCalculatorApp() {
+  return `<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Calculator</title>
+<style>
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; font-family:system-ui,sans-serif; background:#0f172a; color:#f8fafc; }
+  .calc { width:min(360px,94vw); background:#1e293b; padding:18px; border-radius:18px; box-shadow:0 12px 32px rgba(0,0,0,.35); }
+  #screen { min-height:64px; padding:14px; margin-bottom:12px; border-radius:10px; background:#0f172a; font-size:28px; text-align:right; overflow-wrap:anywhere; }
+  .keys { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  button { padding:16px 0; border:0; border-radius:10px; background:#334155; color:#f8fafc; font-size:18px; cursor:pointer; }
+  button.op { background:#3b82f6; }
+  button.eq { background:#14b8a6; color:#042f2e; font-weight:800; }
+</style>
+</head>
+<body>
+<div class="calc">
+  <div id="screen">0</div>
+  <div class="keys">
+    <button data-k="C">C</button><button data-k="DEL">DEL</button><button data-k="%" class="op">%</button><button data-k="/" class="op">/</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="*" class="op">x</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="-" class="op">-</button>
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="+" class="op">+</button>
+    <button data-k="0">0</button><button data-k=".">.</button><button data-k="(">(</button><button data-k=")" class="eq">=</button>
+  </div>
+</div>
+<script>
+(function () {
+  var screen = document.getElementById('screen');
+  var expression = '';
+  function render() { screen.textContent = expression || '0'; }
+  var buttons = document.querySelectorAll('[data-k]');
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].addEventListener('click', function () {
+      var key = this.getAttribute('data-k');
+      if (key === 'C') expression = '';
+      else if (key === 'DEL') expression = expression.slice(0, -1);
+      else if (key === ')') {
+        try {
+          if (!/^[0-9+\\-*/().% ]+$/.test(expression)) throw new Error('bad expression');
+          expression = String(Function('return ' + expression)());
+        } catch (err) {
+          expression = 'Error';
+          setTimeout(function () { expression = ''; render(); }, 700);
+        }
+      } else expression += key;
+      render();
+    });
+  }
+  render();
+})();
+</script>
+</body>
+</html>`;
+}
+
+function buildTodoApp() {
+  return `<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My Tasks</title>
+<style>
+  body { margin:0; min-height:100vh; font-family:system-ui,sans-serif; background:#0f172a; color:#e2e8f0; padding:20px; }
+  .wrap { max-width:520px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:#94a3b8; font-size:13px; margin-bottom:18px; }
+  .row { display:flex; gap:8px; margin-bottom:14px; }
+  input { flex:1; min-width:0; padding:12px 14px; border-radius:10px; border:1px solid #475569; background:#1e293b; color:#f8fafc; outline:none; }
+  button { border:0; border-radius:10px; padding:12px 18px; background:#3b82f6; color:#fff; font-weight:700; cursor:pointer; }
+  ul { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:8px; }
+  li { display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:10px; background:#1e293b; }
+  li.done span { text-decoration:line-through; color:#64748b; }
+  span { flex:1; font-size:14px; }
+  .del { background:#ef4444; padding:6px 10px; font-size:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>My Tasks</h1>
+  <div class="sub">Aapke tasks is device par save hote hain.</div>
+  <div class="row"><input id="task" placeholder="Naya task likhein..." /><button id="add">Add</button></div>
+  <ul id="list"></ul>
+</div>
+<script>
+(function () {
+  var KEY = 'omnifile_offline_tasks';
+  var input = document.getElementById('task');
+  var list = document.getElementById('list');
+  var items = [];
+  try { items = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (err) { items = []; }
+
+  function save() { localStorage.setItem(KEY, JSON.stringify(items)); }
+  function render() {
+    list.innerHTML = '';
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      var li = document.createElement('li');
+      if (item.done) li.className = 'done';
+      var label = document.createElement('span');
+      label.textContent = item.text;
+      label.onclick = (function (index) { return function () { items[index].done = !items[index].done; save(); render(); }; })(i);
+      var del = document.createElement('button');
+      del.className = 'del';
+      del.textContent = 'Del';
+      del.onclick = (function (index) { return function () { items.splice(index, 1); save(); render(); }; })(i);
+      li.appendChild(label);
+      li.appendChild(del);
+      list.appendChild(li);
+    }
+  }
+  function add() {
+    var text = String(input.value || '').trim();
+    if (!text) return;
+    items.push({ text: text, done: false });
+    input.value = '';
+    save();
+    render();
+  }
+  document.getElementById('add').addEventListener('click', add);
+  input.addEventListener('keydown', function (event) { if (event.key === 'Enter') add(); });
+  render();
+})();
+</script>
+</body>
+</html>`;
+}
+
+function buildGenericApp(prompt) {
+  var brief = escapeHtml(String(prompt || '').slice(0, 160));
+  return `<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My App</title>
+<style>
+  body { margin:0; min-height:100vh; font-family:system-ui,sans-serif; background:#0f172a; color:#e2e8f0; padding:20px; }
+  .wrap { max-width:560px; margin:0 auto; }
+  header { background:#1e293b; padding:16px; border-radius:12px 12px 0 0; }
+  h1 { font-size:20px; margin:0 0 6px; }
+  .brief { margin:0; color:#94a3b8; font-size:13px; line-height:1.5; }
+  main { background:#1e293b; border-top:1px solid #334155; padding:16px; border-radius:0 0 12px 12px; }
+  .row { display:flex; gap:8px; margin-bottom:14px; }
+  input { flex:1; min-width:0; padding:12px 14px; border-radius:10px; border:1px solid #475569; background:#0f172a; color:#f8fafc; outline:none; }
+  button { border:0; border-radius:10px; padding:12px 18px; background:#3b82f6; color:#fff; font-weight:700; cursor:pointer; }
+  ul { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:8px; }
+  li { padding:12px 14px; border-radius:10px; background:#0f172a; font-size:14px; overflow-wrap:anywhere; }
+  .empty { color:#64748b; font-size:13px; text-align:center; padding:18px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>My App</h1><p class="brief">${brief}</p></header>
+  <main>
+    <div class="row"><input id="entry" placeholder="Koi bhi entry likhein..." /><button id="add">Add</button></div>
+    <ul id="list"></ul>
+    <div class="empty" id="empty">Abhi kuch nahi — upar se pehli entry add karein.</div>
+  </main>
+</div>
+<script>
+(function () {
+  var KEY = 'omnifile_offline_entries';
+  var input = document.getElementById('entry');
+  var list = document.getElementById('list');
+  var empty = document.getElementById('empty');
+  var items = [];
+  try { items = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (err) { items = []; }
+  function render() {
+    list.innerHTML = '';
+    for (var i = 0; i < items.length; i++) {
+      var li = document.createElement('li');
+      li.textContent = items[i];
+      list.appendChild(li);
+    }
+    empty.style.display = items.length ? 'none' : 'block';
+  }
+  function add() {
+    var value = String(input.value || '').trim();
+    if (!value) return;
+    items.push(value);
+    input.value = '';
+    localStorage.setItem(KEY, JSON.stringify(items));
+    render();
+  }
+  document.getElementById('add').addEventListener('click', add);
+  input.addEventListener('keydown', function (event) { if (event.key === 'Enter') add(); });
+  render();
+})();
+</script>
+</body>
+</html>`;
+}
+
+const OFFLINE_APP_RECIPES = [
+  {
+    summary: 'Voice Chat app with mic, Hindi speech-to-text and spoken replies',
+    matches: (text) =>
+      promptHas(text, [
+        'voice', 'audio', 'mic', 'speak', 'speech', 'talk', 'songora',
+        'awaaz', 'awaz', 'bolo', 'bolein', 'suno', 'sunna', 'vocal'
+      ]) || (text.includes('chat') && promptHas(text, ['listen', 'sun', 'record', 'awaaz'])),
+    build: buildVoiceChatApp
+  },
+  {
+    summary: 'Calculator app with a working keypad',
+    matches: (text) => promptHas(text, ['calculator', 'calculate', 'calc', 'hisaab', 'hisab', 'multiply', 'addition']),
+    build: buildCalculatorApp
+  },
+  {
+    summary: 'To-Do / notes app that saves items on the device',
+    matches: (text) => promptHas(text, ['todo', 'to-do', 'task', 'notes', 'notepad', 'reminder', 'yaad']),
+    build: buildTodoApp
+  }
+];
+
+function pickOfflineApp(promptText) {
+  const text = String(promptText || '').toLowerCase();
+  return OFFLINE_APP_RECIPES.find((recipe) => recipe.matches(text)) || null;
+}
+
+function looksLikeAppRequest(promptText) {
+  return promptHas(String(promptText || '').toLowerCase(), [
+    'app', 'application', 'website', 'webpage', 'page', 'ui', 'game',
+    'chat', 'voice', 'calculator', 'todo', 'notes', 'banayein', 'banao', 'chahiye'
+  ]);
 }
 
 function runOfflineAgent({ prompt, action, lang, currentCode, filename }) {
@@ -147,8 +510,20 @@ function runOfflineAgent({ prompt, action, lang, currentCode, filename }) {
   }
 
   let generatedCode = '';
-  switch (lang) {
-    case 'html':
+  let suggestedExt = getExtForLang(lang);
+  let offlineSummary = '';
+
+  // App-style requests get a real, interactive offline blueprint instead of a
+  // page that simply repeats the prompt back to the user.
+  const wantsApp = action === 'generate' && (lang === 'html' || looksLikeAppRequest(cleanPrompt));
+  if (wantsApp) {
+    const recipe = pickOfflineApp(cleanPrompt);
+    generatedCode = recipe ? recipe.build() : buildGenericApp(cleanPrompt);
+    offlineSummary = recipe ? recipe.summary : 'interactive app scaffold';
+    suggestedExt = 'html';
+  } else {
+    switch (lang) {
+      case 'html':
       generatedCode = [
         '<!DOCTYPE html>',
         '<html lang="en">',
@@ -322,17 +697,16 @@ function runOfflineAgent({ prompt, action, lang, currentCode, filename }) {
         "console.log(runTask('" + safeJsStr + "'));"
       ].join(NL);
       break;
+    }
   }
 
   return {
     explanation:
-      'Generated ' +
-      lang.toUpperCase() +
-      ' code for "' +
-      cleanPrompt +
-      '". Add a Gemini API key in settings for custom full-context AI generation.',
+      'Offline blueprint' +
+      (offlineSummary ? ': ' + offlineSummary : ' for ' + lang.toUpperCase()) +
+      '. Add a Gemini API key in settings for custom full-context AI generation.',
     code: generatedCode,
-    suggestedExt: getExtForLang(lang)
+    suggestedExt: suggestedExt
   };
 }
 
@@ -347,6 +721,20 @@ export async function askCodingAgent({
   const cfg = getSavedAiConfig();
 
   if (!cfg.apiKey) {
+    // App-style prompts produce a full Kotlin Multiplatform project (Android + iOS)
+    // with an interactive preview, instead of a single placeholder file.
+    if (action === 'generate' && looksLikeAppRequest(prompt)) {
+      const project = buildKotlinMultiplatformProject({ description: prompt });
+      const sharedUi = (project.files || []).find((f) => f.path.includes('commonMain') && f.path.endsWith('App.kt'));
+      return {
+        explanation:
+          project.summary +
+          ' Project files are saved to the workspace and Workflow; use Mini Screen for the preview.',
+        code: sharedUi ? sharedUi.content : project.summary,
+        suggestedExt: 'kt',
+        project
+      };
+    }
     return runOfflineAgent({ prompt, action, lang, currentCode, filename });
   }
 
