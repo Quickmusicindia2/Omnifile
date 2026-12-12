@@ -1,5 +1,5 @@
 import { getExtension } from '../utils/fileTypes.js';
-import { buildKotlinMultiplatformProject } from '../utils/kmpProject.js';
+import { applyOfflineInstruction, hasOfflineSession } from '../utils/offlineAppBuilder.js';
 
 const NL = String.fromCharCode(10);
 const STORAGE_KEY_API = 'omnifile_ai_gemini_key';
@@ -720,21 +720,32 @@ export async function askCodingAgent({
   const lang = detectLangLabel(filename, language);
   const cfg = getSavedAiConfig();
 
-  if (!cfg.apiKey) {
-    // App-style prompts produce a full Kotlin Multiplatform project (Android + iOS)
-    // with an interactive preview, instead of a single placeholder file.
-    if (action === 'generate' && looksLikeAppRequest(prompt)) {
-      const project = buildKotlinMultiplatformProject({ description: prompt });
-      const sharedUi = (project.files || []).find((f) => f.path.includes('commonMain') && f.path.endsWith('App.kt'));
-      return {
-        explanation:
-          project.summary +
-          ' Project files are saved to the workspace and Workflow; use Mini Screen for the preview.',
-        code: sharedUi ? sharedUi.content : project.summary,
-        suggestedExt: 'kt',
-        project
-      };
+  // App building is ALWAYS fully offline and stateful: every instruction adds
+  // or edits files in the same project, with validation before anything changes.
+  const isEditInstruction =
+    hasOfflineSession() &&
+    /\b(add|jodo|badlo|change|remove|hatao|hata|delete|theme|color|rang|naam|name|title|feature|screen|button|login|dark|light|edit)\b/i.test(
+      String(prompt || '')
+    );
+  if (action === 'generate' && (looksLikeAppRequest(prompt) || isEditInstruction)) {
+    const built = applyOfflineInstruction(prompt);
+    if (!built.ok) {
+      return { explanation: built.summary, code: '', suggestedExt: 'txt', project: null };
     }
+    const sharedUi = (built.project.files || []).find(
+      (file) => file.path.includes('commonMain') && file.path.endsWith('App.kt')
+    );
+    return {
+      explanation:
+        built.summary +
+        ' Mini Screen dikhta hai preview ke liye. Agla instruction bhej kar aur features add/edit kar sakte hain.',
+      code: sharedUi ? sharedUi.content : built.project.summary,
+      suggestedExt: 'kt',
+      project: built.project
+    };
+  }
+
+  if (!cfg.apiKey) {
     return runOfflineAgent({ prompt, action, lang, currentCode, filename });
   }
 

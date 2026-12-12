@@ -16,6 +16,12 @@ function escapeHtml(text) {
     .replace(/'/g, '&#39;');
 }
 
+function hexToKotlinColor(hex) {
+  const raw = String(hex || '').replace('#', '');
+  const full = raw.length === 3 ? raw.split('').map((c) => c + c).join('') : raw;
+  return '0xFF' + full.toUpperCase();
+}
+
 function kstr(text) {
   return String(text || '')
     .replace(/\\/g, '\\\\')
@@ -33,10 +39,16 @@ function sanitizePackageName(pkg) {
   return cleaned.includes('.') ? cleaned : 'com.omnifile.' + (cleaned || 'myapp');
 }
 
-function screenConfig(description) {
+function screenConfig(description, spec = null) {
   const text = String(description || '').toLowerCase();
-  if (promptHas(text, ['voice', 'awaaz', 'mic', 'speak', 'speech', 'songora', 'bolo', 'suno', 'chat'])) {
-    return {
+  const features = spec && Array.isArray(spec.features) ? spec.features.slice() : [];
+
+  let config;
+  if (
+    features.includes('voice') ||
+    promptHas(text, ['voice', 'awaaz', 'mic', 'speak', 'speech', 'songora', 'bolo', 'suno', 'chat'])
+  ) {
+    config = {
       name: 'Awaaz Voice Chat',
       title: 'Awaaz Voice Chat',
       subtitle: 'Mic dabayein aur aapki baat chat me dikhegi.',
@@ -44,9 +56,8 @@ function screenConfig(description) {
       buttonLabel: 'Bhejein',
       emptyHint: 'Abhi koi message nahi — pehla message bhejein.'
     };
-  }
-  if (promptHas(text, ['calculator', 'calculate', 'calc', 'hisaab', 'hisab'])) {
-    return {
+  } else if (features.includes('calculator') || promptHas(text, ['calculator', 'calculate', 'calc', 'hisaab', 'hisab'])) {
+    config = {
       name: 'Calculator',
       title: 'Calculator',
       subtitle: 'Simple offline calculator screen.',
@@ -54,9 +65,8 @@ function screenConfig(description) {
       buttonLabel: 'Calculate',
       emptyHint: 'Result yahan dikhega.'
     };
-  }
-  if (promptHas(text, ['todo', 'to-do', 'task', 'notes', 'notepad', 'reminder', 'yaad'])) {
-    return {
+  } else if (features.includes('tasks') || promptHas(text, ['todo', 'to-do', 'task', 'notes', 'notepad', 'reminder', 'yaad'])) {
+    config = {
       name: 'My Tasks',
       title: 'My Tasks',
       subtitle: 'Aapke tasks ek hi jagah.',
@@ -64,15 +74,64 @@ function screenConfig(description) {
       buttonLabel: 'Add',
       emptyHint: 'Task list khali hai — upar se add karein.'
     };
+  } else {
+    config = {
+      name: 'My App',
+      title: 'My App',
+      subtitle: String(description || 'Aapka naya mobile app.').slice(0, 110),
+      inputLabel: 'Naya item likhein...',
+      buttonLabel: 'Add',
+      emptyHint: 'Abhi kuch nahi — pehla item add karein.'
+    };
   }
-  return {
-    name: 'My App',
-    title: 'My App',
-    subtitle: String(description || 'Aapka naya mobile app.').slice(0, 110),
-    inputLabel: 'Naya item likhein...',
-    buttonLabel: 'Add',
-    emptyHint: 'Abhi kuch nahi — pehla item add karein.'
-  };
+
+  config.features = features;
+  config.color = (spec && spec.color) || '#3b82f6';
+  config.theme = (spec && spec.theme) || 'dark';
+  if (spec && spec.title) config.title = String(spec.title);
+  if (spec && spec.subtitle) config.subtitle = String(spec.subtitle);
+  return config;
+}
+
+// Each recognised feature becomes a small Compose block. Everything is
+// generated from the spec, so adding a feature never patches existing code.
+function featureComposeBlocks(features) {
+  const blocks = [];
+  const has = (id) => features.includes(id);
+
+  if (has('login')) {
+    blocks.push('                Text("Login", style = MaterialTheme.typography.titleMedium)');
+    blocks.push('                OutlinedTextField(value = input, onValueChange = { input = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth())');
+    blocks.push('                OutlinedTextField(value = secondary, onValueChange = { secondary = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth())');
+    blocks.push('                Button(onClick = { entries = entries + "Logged in: " + input; input = ""; secondary = "" }) { Text("Login") }');
+  }
+  if (has('voice')) {
+    blocks.push('                Text("Voice chat", style = MaterialTheme.typography.titleMedium)');
+    blocks.push('                Button(onClick = { entries = entries + "Mic tapped" }) { Text("Mic") }');
+  }
+  if (has('calculator')) {
+    blocks.push('                Button(onClick = { entries = entries + "Calculator ready" }) { Text("Calculate") }');
+  }
+  if (has('camera')) {
+    blocks.push('                Button(onClick = { entries = entries + "Camera tapped" }) { Text("Camera") }');
+  }
+  if (has('map')) {
+    blocks.push('                Text("Location screen ready", style = MaterialTheme.typography.bodyMedium)');
+  }
+  if (has('notifications')) {
+    blocks.push('                Button(onClick = { entries = entries + "Notification sent" }) { Text("Notify") }');
+  }
+  if (has('storage')) {
+    blocks.push('                Text("Data saved on this device", style = MaterialTheme.typography.bodyMedium)');
+  }
+  if (has('navigation')) {
+    blocks.push('                Text("Home  |  Tasks  |  Profile", style = MaterialTheme.typography.bodyMedium)');
+  }
+  if (has('settings') || has('dark') || has('light')) {
+    blocks.push('                Text("Settings & theme", style = MaterialTheme.typography.bodyMedium)');
+  }
+
+  return blocks.join(NL);
 }
 
 function buildPreviewHtml(screen, pkg, appName) {
@@ -81,6 +140,8 @@ function buildPreviewHtml(screen, pkg, appName) {
     '*{box-sizing:border-box;font-family:Roboto,system-ui,sans-serif}',
     'body{margin:0;background:#0f172a;color:#f8fafc;padding:14px}',
     '.bar{display:flex;gap:6px;align-items:center;margin-bottom:12px;flex-wrap:wrap}',
+    '.features{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}',
+    '.chip{padding:4px 8px;border-radius:12px;font-size:10px;background:#1e293b;color:#94a3b8;border:1px solid #334155}',
     '.tag{padding:5px 9px;border-radius:20px;font-size:10px;font-weight:700;background:#1e293b;color:#94a3b8;border:1px solid #334155}',
     '.tag.active{background:#3b82f6;color:#fff;border-color:#3b82f6}',
     '.phone{max-width:420px;margin:0 auto;background:#1e293b;border:1px solid #334155;border-radius:16px;overflow:hidden}',
@@ -94,6 +155,11 @@ function buildPreviewHtml(screen, pkg, appName) {
     'button{width:100%;margin-top:8px;padding:9px;border-radius:8px;border:0;background:#3b82f6;color:#fff;font-weight:700;font-size:12px;cursor:pointer}',
     '</style></head><body>',
     '<div class="bar"><span class="tag active">Kotlin Multiplatform</span><span class="tag">Android</span><span class="tag">iOS</span></div>',
+    '<div class="features">' +
+      (screen.features || [])
+        .map((feature) => '<span class="chip">' + escapeHtml(feature) + '</span>')
+        .join('') +
+      '</div>',
     '<div class="phone"><div class="appbar">' + escapeHtml(screen.title) + '<span class="pkg">' + escapeHtml(pkg) + '</span></div>',
     '<div class="body"><div>' + escapeHtml(screen.subtitle) + '</div><div class="list" id="list"><div class="empty">' + escapeHtml(screen.emptyHint) + '</div></div>',
     '<input id="inp" placeholder="' + escapeHtml(screen.inputLabel) + '" />',
@@ -110,9 +176,11 @@ function buildPreviewHtml(screen, pkg, appName) {
 export function buildKotlinMultiplatformProject({
   appName = '',
   packageName = 'com.omnifile.myapp',
-  description = ''
+  description = '',
+  spec = null
 } = {}) {
-  const screen = screenConfig(description || appName);
+  const screen = screenConfig(description || appName, spec);
+  const featureBlocks = featureComposeBlocks(screen.features || []);
   const name = String(appName || '').trim() || screen.name;
   const pkg = sanitizePackageName(packageName);
   const pkgPath = pkg.replace(/\./g, '/');
@@ -120,6 +188,8 @@ export function buildKotlinMultiplatformProject({
   const subtitleKt = kstr(screen.subtitle);
   const inputKt = kstr(screen.inputLabel);
   const buttonKt = kstr(screen.buttonLabel);
+  const colorSchemeFn = screen.theme === 'light' ? 'lightColorScheme' : 'darkColorScheme';
+  const colorKt = hexToKotlinColor(screen.color);
 
   const settingsGradle = [
     'pluginManagement {',
@@ -229,11 +299,14 @@ export function buildKotlinMultiplatformProject({
     'import androidx.compose.foundation.lazy.LazyColumn',
     'import androidx.compose.foundation.lazy.items',
     'import androidx.compose.material3.Button',
+    'import androidx.compose.material3.ColorScheme',
     'import androidx.compose.material3.ExperimentalMaterial3Api',
     'import androidx.compose.material3.MaterialTheme',
     'import androidx.compose.material3.OutlinedTextField',
     'import androidx.compose.material3.Scaffold',
     'import androidx.compose.material3.Text',
+    'import androidx.compose.material3.darkColorScheme',
+    'import androidx.compose.material3.lightColorScheme',
     'import androidx.compose.material3.TopAppBar',
     'import androidx.compose.runtime.Composable',
     'import androidx.compose.runtime.getValue',
@@ -242,13 +315,17 @@ export function buildKotlinMultiplatformProject({
     'import androidx.compose.runtime.setValue',
     'import androidx.compose.ui.Alignment',
     'import androidx.compose.ui.Modifier',
+    'import androidx.compose.ui.graphics.Color',
     'import androidx.compose.ui.unit.dp',
+    '',
+    'private val AppColors: ColorScheme = ' + colorSchemeFn + '(primary = Color(' + colorKt + '))',
     '',
     '@OptIn(ExperimentalMaterial3Api::class)',
     '@Composable',
     'fun App() {',
-    '    MaterialTheme {',
+    '    MaterialTheme(colorScheme = AppColors) {',
     '        var input by remember { mutableStateOf("") }',
+    '        var secondary by remember { mutableStateOf("") }',
     '        var entries by remember { mutableStateOf(emptyList<String>()) }',
     '',
     '        Scaffold(topBar = { TopAppBar(title = { Text("' + titleKt + '") }) }) { padding ->',
@@ -260,6 +337,8 @@ export function buildKotlinMultiplatformProject({
     '            ) {',
     '                Text("' + subtitleKt + '", style = MaterialTheme.typography.bodyMedium)',
     '                Spacer(Modifier.height(12.dp))',
+    featureBlocks,
+    featureBlocks ? '                Spacer(Modifier.height(12.dp))' : '',
     '                LazyColumn(',
     '                    modifier = Modifier.weight(1f).fillMaxWidth(),',
     '                    verticalArrangement = Arrangement.spacedBy(8.dp)',
