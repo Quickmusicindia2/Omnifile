@@ -30,6 +30,7 @@ import {
 import { UniversalDecoderController } from './editors/decoderPane.js';
 import { isAndroidBinaryXml, decodeAndroidBinaryXmlToText } from './utils/universalDecoder.js';
 import { buildDebugProjectArchiveBytes } from './utils/apkBuilder.js';
+import { installSharedFileWatcher } from './utils/incomingShare.js';
 
 // State
 let activeFile = {
@@ -1065,6 +1066,21 @@ if (btnMoreMenu && moreMenuDropdown) {
   });
 }
 
+// Files received through the Android share sheet are saved into the workspace,
+// opened in the editor and shown in the file drawer.
+async function handleSharedRecords(records) {
+  for (const record of records) {
+    await saveWorkspaceFile(record);
+  }
+  await refreshFileDrawer();
+  await syncWorkspaceIntoWorkflow();
+  await openFileRecord(records[records.length - 1]);
+  showToast(
+    `Saved ${records.length} file${records.length > 1 ? 's' : ''} to OmniFile`,
+    'download'
+  );
+}
+
 // Boot app
 (async function init() {
   const saved = await listWorkspaceFiles();
@@ -1074,4 +1090,5 @@ if (btnMoreMenu && moreMenuDropdown) {
     await openFileRecord(activeFile);
   }
   await syncWorkspaceIntoWorkflow();
+  installSharedFileWatcher(handleSharedRecords);
 })();

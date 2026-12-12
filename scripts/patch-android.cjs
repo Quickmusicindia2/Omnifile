@@ -161,8 +161,273 @@ if (fs.existsSync(manifestPath)) {
     manifest = manifest.replace(/<application(\s|>)/, '<application android:requestLegacyExternalStorage="true"$1');
   }
 
+  // 2b. Register OmniFile as a target in the Android share sheet (single + multiple files).
+  if (!manifest.includes('android.intent.action.SEND')) {
+    const activityRe = /<activity[^>]*android:name="\.MainActivity"[^>]*>[\s\S]*?<\/activity>/;
+    const activityMatch = manifest.match(activityRe);
+    if (activityMatch) {
+      let block = activityMatch[0];
+      if (!/android:exported="true"/.test(block)) {
+        block = block.replace(/<activity\b/, '<activity android:exported="true"');
+      }
+      const shareFilters = [
+        '            <intent-filter>',
+        '                <action android:name="android.intent.action.SEND" />',
+        '                <category android:name="android.intent.category.DEFAULT" />',
+        '                <data android:mimeType="*/*" />',
+        '            </intent-filter>',
+        '            <intent-filter>',
+        '                <action android:name="android.intent.action.SEND_MULTIPLE" />',
+        '                <category android:name="android.intent.category.DEFAULT" />',
+        '                <data android:mimeType="*/*" />',
+        '            </intent-filter>'
+      ].join('\n');
+      block = block.replace(/<\/intent-filter>\s*<\/activity>/, `</intent-filter>\n${shareFilters}\n        </activity>`);
+      manifest = manifest.replace(activityMatch[0], block);
+    }
+  }
+
   fs.writeFileSync(manifestPath, manifest, 'utf8');
-  console.log('Patched AndroidManifest.xml with Android 13+ storage permissions.');
+  console.log('Patched AndroidManifest.xml with Android 13+ storage permissions and share intent filters.');
+}
+
+// 2c. Replace MainActivity.java with a version that receives files shared from other apps.
+// The activity copies each shared file (content:// or file://) into the app's private files
+// directory and drops a small JSON manifest that the web layer picks up and imports.
+function findMainActivityJava(dir) {
+  if (!fs.existsSync(dir)) return null;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const found = findMainActivityJava(full);
+      if (found) return found;
+    } else if (entry.name === 'MainActivity.java') {
+      return full;
+    }
+  }
+  return null;
+}
+
+const javaRoot = path.join(androidDir, 'app', 'src', 'main', 'java');
+const mainJavaPath = findMainActivityJava(javaRoot);
+if (mainJavaPath) {
+  const relative = path.relative(javaRoot, mainJavaPath);
+  const packageName = path.dirname(relative).split(path.sep).join('.');
+  const javaSource = `package ${packageName};
+
+import android.content.ClipData;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.util.Log;
+
+import com.getcapacitor.Bridge;
+import com.getcapacitor.BridgeActivity;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * OmniFile MainActivity.
+ *
+ * Besides hosting the Capacitor WebView it registers as a share target so that
+ * choosing OmniFile from another app's share sheet imports the shared file(s)
+ * straight into the OmniFile workspace.
+ */
+public class MainActivity extends BridgeActivity {
+    private static final String TAG = "OmniFileShare";
+    private static final String INCOMING_DIR = "omnifile-incoming";
+
+    private int batchCounter = 0;
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent == null) return;
+        setIntent(intent);
+
+        String action = intent.getAction();
+        if (!Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            return;
+        }
+
+        JSONArray entries = buildEntries(intent);
+
+        // Some apps share plain text instead of a file URI - store it as a .txt file.
+        if (entries.length() == 0) {
+            CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (text != null && text.length() > 0) {
+                JSONObject textEntry = buildTextEntry(text.toString());
+                if (textEntry != null) entries.put(textEntry);
+            }
+        }
+
+        publish(entries);
+    }
+
+    private JSONArray buildEntries(Intent intent) {
+        JSONArray entries = new JSONArray();
+        String mime = intent.getType() == null ? "" : intent.getType();
+
+        for (Uri uri : extractUris(intent)) {
+            try {
+                byte[] bytes = readUriBytes(uri);
+                String displayName = sanitize(resolveDisplayName(uri));
+
+                File base = new File(getFilesDir(), INCOMING_DIR);
+                if (!base.exists()) base.mkdirs();
+
+                String storedName = System.currentTimeMillis() + "_" + (++batchCounter) + "__" + displayName;
+                File out = new File(base, storedName);
+                try (OutputStream os = new FileOutputStream(out)) {
+                    os.write(bytes);
+                }
+
+                JSONObject entry = new JSONObject();
+                entry.put("name", displayName);
+                entry.put("path", INCOMING_DIR + "/" + storedName);
+                entry.put("mime", mime);
+                entries.put(entry);
+            } catch (Exception ex) {
+                Log.e(TAG, "Failed to import shared file " + uri, ex);
+            }
+        }
+        return entries;
+    }
+
+    private JSONObject buildTextEntry(String text) {
+        try {
+            File base = new File(getFilesDir(), INCOMING_DIR);
+            if (!base.exists()) base.mkdirs();
+
+            String name = "shared_text_" + System.currentTimeMillis() + ".txt";
+            String storedName = System.currentTimeMillis() + "_" + (++batchCounter) + "__" + name;
+            File out = new File(base, storedName);
+            try (OutputStream os = new FileOutputStream(out)) {
+                os.write(text.getBytes(StandardCharsets.UTF_8));
+            }
+
+            JSONObject entry = new JSONObject();
+            entry.put("name", name);
+            entry.put("path", INCOMING_DIR + "/" + storedName);
+            entry.put("mime", "text/plain");
+            return entry;
+        } catch (Exception ex) {
+            Log.e(TAG, "Failed to store shared text", ex);
+            return null;
+        }
+    }
+
+    private List<Uri> extractUris(Intent intent) {
+        List<Uri> uris = new ArrayList<>();
+        try {
+            if (Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
+                ArrayList<Uri> many = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri.class);
+                if (many != null) uris.addAll(many);
+            } else {
+                Uri one = intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
+                if (one != null) uris.add(one);
+            }
+
+            if (uris.isEmpty() && intent.getClipData() != null) {
+                ClipData clip = intent.getClipData();
+                for (int i = 0; i < clip.getItemCount(); i++) {
+                    Uri uri = clip.getItemAt(i).getUri();
+                    if (uri != null) uris.add(uri);
+                }
+            }
+        } catch (Exception ex) {
+            Log.e(TAG, "Failed to read shared URIs", ex);
+        }
+        return uris;
+    }
+
+    private byte[] readUriBytes(Uri uri) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        InputStream in = null;
+        try {
+            in = getContentResolver().openInputStream(uri);
+            if (in == null) throw new java.io.IOException("Cannot open shared URI: " + uri);
+
+            byte[] buffer = new byte[16384];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+            return out.toByteArray();
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Exception ignored) {}
+            }
+            out.close();
+        }
+    }
+
+    private String resolveDisplayName(Uri uri) {
+        String name = null;
+        try {
+            Cursor cursor = getContentResolver().query(uri, null, null, null, null);
+            if (cursor != null) {
+                try {
+                    int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if (idx >= 0 && cursor.moveToFirst()) name = cursor.getString(idx);
+                } finally {
+                    cursor.close();
+                }
+            }
+        } catch (Exception ignored) {}
+
+        if (name == null || name.isEmpty()) {
+            String last = uri.getLastPathSegment();
+            if (last != null && !last.isEmpty()) name = last;
+        }
+        return (name == null || name.isEmpty()) ? "shared_file" : name;
+    }
+
+    private String sanitize(String name) {
+        StringBuilder sb = new StringBuilder();
+        for (char c : name.toCharArray()) {
+            if (c == '/' || c == '\\\\' || c < 32) sb.append('_');
+            else sb.append(c);
+        }
+        String clean = sb.toString().trim();
+        return clean.isEmpty() ? "shared_file" : clean;
+    }
+
+    private void publish(JSONArray entries) {
+        if (entries == null || entries.length() == 0) return;
+        try {
+            File base = new File(getFilesDir(), INCOMING_DIR);
+            if (!base.exists()) base.mkdirs();
+
+            File manifest = new File(base, "manifest_" + System.currentTimeMillis() + "_" + (++batchCounter) + ".json");
+            try (OutputStream os = new FileOutputStream(manifest)) {
+                os.write(entries.toString().getBytes(StandardCharsets.UTF_8));
+            }
+
+            // Ping the running WebView so an already-open app imports immediately.
+            Bridge bridge = getBridge();
+            if (bridge != null) {
+                bridge.eval("window.__omnifileCheckShared && window.__omnifileCheckShared();", null);
+            }
+        } catch (Exception ex) {
+            Log.e(TAG, "Failed to publish shared files", ex);
+        }
+    }
+}
+`;
+  fs.writeFileSync(mainJavaPath, javaSource, 'utf8');
+  console.log('Patched MainActivity.java to receive files from the Android share sheet.');
 }
 
 // 3. Generate & write Android launcher icons programmatically in code
